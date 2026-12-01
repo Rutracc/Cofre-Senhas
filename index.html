@@ -32,6 +32,20 @@
     radial-gradient(70% 45% at 20% 100%,rgba(0,110,255,.36),transparent 70%),
     radial-gradient(45% 30% at 85% 90%,rgba(0,229,255,.18),transparent 70%),#02040a}
   .wrap{max-width:560px;margin:0 auto;padding:16px 14px 40px}
+  /* tela de computador: janela larga, lista em colunas, janelas no centro */
+  @media (min-width:900px){
+    .wrap{max-width:1240px;padding:26px 36px 50px}
+    #lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px;align-items:start}
+    #lista .card.item{margin-bottom:0}
+    #lista .empty{grid-column:1/-1}
+    .overlay{align-items:center}
+    .sheet{max-width:520px;border:1px solid var(--edge);border-radius:28px;padding:22px 26px;box-shadow:var(--hi),0 30px 80px rgba(0,0,0,.6)}
+    .sheet::before{display:none}
+    .box{max-width:480px}
+    button{transition:filter .15s,transform .15s}
+    .b:hover:not(:disabled){filter:brightness(1.12)}
+    .nav:hover,.mi:hover{background:rgba(255,255,255,.1)}
+  }
   button{font:inherit;cursor:pointer;border:0;border-radius:999px;color:inherit;background:none}
   button:disabled{opacity:.55}
   button:active:not(:disabled){transform:scale(.97)}
@@ -446,7 +460,7 @@ async function push() {
 async function commit(okMsg) {
   try {
     var r = await push();
-    toast(r === "ok" ? okMsg : "Sem internet: salvo só neste celular. Sincroniza quando voltar.");
+    toast(r === "ok" ? okMsg : "Sem internet: salvo só neste aparelho. Sincroniza quando voltar.");
   } catch (e) {
     if (e.code === "relock") { trancar(); toast(e.message); return; }
     toast(erroTxt(e.message));
@@ -584,7 +598,7 @@ function telaDesbloquear() {
   pf.inp.addEventListener("keydown", function (e) { if (e.key === "Enter") ir(); });
   screen(h("div", { class: "center" }, h("div", { class: "box" },
     h("div", { class: "logo" }, "🔐"), h("h2", {}, "Digite a senha mestra"),
-    h("p", { class: "nota" }, offline ? "Sem internet: abrindo a cópia salva neste celular." : "Seus dados estão sincronizados e protegidos."),
+    h("p", { class: "nota" }, offline ? "Sem internet: abrindo a cópia salva neste aparelho." : "Seus dados estão sincronizados e protegidos."),
     bioBtn, pf.row, msg, btn,
     h("p", { class: "mut tc", style: "margin-top:12px" }, h("a", { href: "#", onclick: function (e) { e.preventDefault(); esqueciMestra(); } }, "Esqueci a senha mestra")),
     barraConta())));
@@ -636,7 +650,7 @@ function telaPrincipal() {
     h("header", {},
       h("div", { class: "top" }, h("h1", {}, "🔐 Cofre de Senhas"), h("button", { class: "nav", "aria-label": "Menu", onclick: menu }, "⋮")),
       h("div", { class: "lbl" }, "Senhas guardadas"), h("div", { class: "total" }, String(n)),
-      h("div", { class: "sub" }, (offline || dirty) ? "⚠️ Pendente: sem internet, salvo só neste celular" : "☁️ Sincronizado · " + (auth.email || "conta Google"))),
+      h("div", { class: "sub" }, (offline || dirty) ? "⚠️ Pendente: sem internet, salvo só neste aparelho" : "☁️ Sincronizado · " + (auth.email || "conta Google"))),
     h("div", { class: "card" }, h("div", { class: "row" }, search, h("button", { class: "b", onclick: function () { editar(); } }, "+ Nova"))),
     h("div", { id: "lista" }),
     h("div", { class: "status" }, "Cofre de Senhas · versão " + VERSAO)));

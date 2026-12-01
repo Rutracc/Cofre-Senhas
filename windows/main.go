@@ -119,7 +119,7 @@ func abrir() *os.Process {
 			continue
 		}
 		os.MkdirAll(perfil(), 0o700)
-		cmd := exec.Command(exe, "--app="+endereco, "--user-data-dir="+perfil(), "--window-size=480,880",
+		cmd := exec.Command(exe, "--app="+endereco, "--user-data-dir="+perfil(), "--window-size=1200,820",
 			"--no-first-run", "--no-default-browser-check")
 		if err := cmd.Start(); err == nil {
 			return cmd.Process
