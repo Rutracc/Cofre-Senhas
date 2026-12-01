@@ -36,6 +36,16 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
+import android.content.SharedPreferences;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyPermanentlyInvalidatedException;
+import android.security.keystore.KeyProperties;
+import android.util.Base64;
+import java.security.KeyStore;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
 
 public class MainActivity extends Activity {
     private static final int ESCOLHER_ARQUIVO = 1;
@@ -213,6 +223,111 @@ public class MainActivity extends Activity {
         else super.onBackPressed();
     }
 
+    // ---------- Entrar com a digital: a senha mestra fica cifrada com uma chave do chip de segurança ----------
+    private static final String KS_NOME = "AndroidKeyStore";
+    private static final String KS_ALIAS = "cofre_bio_v1";
+
+    private SecretKey chaveBio(boolean nova) throws Exception {
+        KeyStore ks = KeyStore.getInstance(KS_NOME);
+        ks.load(null);
+        if (nova && ks.containsAlias(KS_ALIAS)) ks.deleteEntry(KS_ALIAS);
+        if (!ks.containsAlias(KS_ALIAS)) {
+            KeyGenerator kg = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KS_NOME);
+            KeyGenParameterSpec.Builder b = new KeyGenParameterSpec.Builder(KS_ALIAS,
+                    KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .setKeySize(256)
+                    .setUserAuthenticationRequired(true)
+                    .setInvalidatedByBiometricEnrollment(true);
+            if (Build.VERSION.SDK_INT >= 30) {
+                b.setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG);
+            }
+            kg.init(b.build());
+            return kg.generateKey();
+        }
+        return (SecretKey) ks.getKey(KS_ALIAS, null);
+    }
+
+    private void bioLimpar() {
+        getSharedPreferences("bio", MODE_PRIVATE).edit().clear().apply();
+        try {
+            KeyStore ks = KeyStore.getInstance(KS_NOME);
+            ks.load(null);
+            if (ks.containsAlias(KS_ALIAS)) ks.deleteEntry(KS_ALIAS);
+        } catch (Exception ignored) { }
+    }
+
+    private void bioAvisar(final String op, final boolean ok, final String dado) {
+        runOnUiThread(() -> web.evaluateJavascript("window.bioResultado&&bioResultado("
+                + JSONObject.quote(op) + "," + ok + "," + JSONObject.quote(dado == null ? "" : dado) + ")", null));
+    }
+
+    /** cifrar=true: guarda a senha (liga a digital). cifrar=false: abre a senha guardada. */
+    private void bioPrompt(final boolean cifrar, final String senha) {
+        final String op = cifrar ? "ativar" : "entrar";
+        if (Build.VERSION.SDK_INT < 28) { bioAvisar(op, false, "este Android é antigo demais para a digital"); return; }
+        final SharedPreferences sp = getSharedPreferences("bio", MODE_PRIVATE);
+        Cipher preparado = null;
+        try {
+            preparado = Cipher.getInstance("AES/GCM/NoPadding");
+            if (cifrar) {
+                preparado.init(Cipher.ENCRYPT_MODE, chaveBio(true));
+            } else {
+                String iv = sp.getString("iv", null);
+                if (iv == null || !sp.contains("ct")) { bioAvisar(op, false, "nao_ativado"); return; }
+                preparado.init(Cipher.DECRYPT_MODE, chaveBio(false), new GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP)));
+            }
+        } catch (KeyPermanentlyInvalidatedException e) {
+            bioLimpar();
+            bioAvisar(op, false, "invalidada");
+            return;
+        } catch (Exception e) {
+            bioAvisar(op, false, String.valueOf(e.getMessage()));
+            return;
+        }
+        final Cipher cifra = preparado;
+        pedindo = true;
+        BiometricPrompt.Builder b = new BiometricPrompt.Builder(this)
+                .setTitle("Cofre de Senhas")
+                .setSubtitle(cifrar ? "Confirme sua digital para ligar" : "Use sua digital para abrir o cofre")
+                .setNegativeButton("Usar senha mestra", getMainExecutor(), (d, w) -> {
+                    pedindo = false;
+                    bioAvisar(op, false, "cancelado");
+                });
+        if (Build.VERSION.SDK_INT >= 30) {
+            b.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG);
+        }
+        b.build().authenticate(new BiometricPrompt.CryptoObject(cifra), new CancellationSignal(), getMainExecutor(),
+                new BiometricPrompt.AuthenticationCallback() {
+                    @Override
+                    public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) {
+                        pedindo = false; saiuEm = 0;
+                        try {
+                            Cipher c = r.getCryptoObject().getCipher();
+                            if (cifrar) {
+                                byte[] ct = c.doFinal(senha.getBytes(StandardCharsets.UTF_8));
+                                sp.edit().putString("iv", Base64.encodeToString(c.getIV(), Base64.NO_WRAP))
+                                        .putString("ct", Base64.encodeToString(ct, Base64.NO_WRAP)).apply();
+                                bioAvisar("ativar", true, "");
+                            } else {
+                                byte[] pt = c.doFinal(Base64.decode(sp.getString("ct", ""), Base64.NO_WRAP));
+                                bioAvisar("entrar", true, new String(pt, StandardCharsets.UTF_8));
+                            }
+                        } catch (Exception e) {
+                            bioAvisar(op, false, String.valueOf(e.getMessage()));
+                        }
+                    }
+
+                    @Override
+                    public void onAuthenticationError(int codigo, CharSequence msg) {
+                        pedindo = false;
+                        boolean cancelou = codigo == 10 || codigo == 5; // 10 = cancelado pelo usuário, 5 = cancelado
+                        bioAvisar(op, false, cancelou ? "cancelado" : String.valueOf(msg));
+                    }
+                });
+    }
+
     private static final String NOME_BACKUP = "CofreSenhas-backup.cofre";
 
     // Android 9 ou anterior precisa de permissão para mexer na pasta Download
@@ -248,6 +363,34 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void desativarTrava() { salvarTrava(false); }
+
+        @JavascriptInterface
+        public boolean bioDisponivel() {
+            if (Build.VERSION.SDK_INT < 28) return false;
+            if (Build.VERSION.SDK_INT == 28) return true;
+            try {
+                BiometricManager bm = getSystemService(BiometricManager.class);
+                if (bm == null) return false;
+                if (Build.VERSION.SDK_INT >= 30) {
+                    return bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS;
+                }
+                return bm.canAuthenticate() == BiometricManager.BIOMETRIC_SUCCESS;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean bioAtiva() { return getSharedPreferences("bio", MODE_PRIVATE).contains("ct"); }
+
+        @JavascriptInterface
+        public void bioAtivar(String senha) { runOnUiThread(() -> bioPrompt(true, senha)); }
+
+        @JavascriptInterface
+        public void bioEntrar() { runOnUiThread(() -> bioPrompt(false, null)); }
+
+        @JavascriptInterface
+        public void bioDesativar() { bioLimpar(); }
 
         /** Abre o navegador para o login com Google (só endereços https). */
         @JavascriptInterface

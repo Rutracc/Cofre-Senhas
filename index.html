@@ -68,6 +68,7 @@
   .b.sec{background:rgba(255,255,255,.10);color:var(--ink);border:1px solid var(--edge);font-weight:600;box-shadow:var(--hi)}
   .b.bad{background:linear-gradient(180deg,#ff8a85,#e5504a);color:#fff;border-color:rgba(255,255,255,.35);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 8px 22px rgba(255,80,70,.28)}
   .b.sm{padding:9px 14px;font-size:14px}
+  .b.soft{background:rgba(255,90,80,.16);color:#ffb8b3;border:1px solid rgba(255,130,120,.45);font-weight:600;box-shadow:var(--hi)}
   .full{width:100%;margin-top:16px}
   .row{display:flex;gap:8px;align-items:center}
   .row>*{flex:0 0 auto}.row>.grow{flex:1 1 auto;min-width:0}
@@ -436,6 +437,7 @@ async function commit(okMsg) {
   telaPrincipal();
 }
 function sairDaConta() {
+  bioDesligar();
   try { if (auth) localStorage.removeItem(cacheKey()); } catch (e) {}
   auth = null; salvarAuth(); S = null; dirty = false; offline = false;
   rota();
@@ -551,6 +553,8 @@ function telaCriar() {
 function telaDesbloquear() {
   var pf = pwField({ autocomplete: "current-password", placeholder: "Senha mestra" });
   var msg = h("div", { class: "msg" }), btn = h("button", { class: "b full" }, "Desbloquear");
+  var bioBtn = (bioModo && bioAtiva()) ? h("button", { class: "b full", style: "margin:4px 0 14px" }, "🔓 Entrar com " + nomeBio()) : null;
+  if (bioBtn) bioBtn.addEventListener("click", function () { tentarBio(msg, bioBtn); });
   async function ir() {
     msg.textContent = ""; btn.disabled = true; btn.textContent = "Verificando…";
     try { await desbloquear(pf.inp.value); pf.inp.value = ""; fails = 0; telaPrincipal(); }
@@ -564,10 +568,11 @@ function telaDesbloquear() {
   screen(h("div", { class: "center" }, h("div", { class: "box" },
     h("div", { class: "logo" }, "🔐"), h("h2", {}, "Digite a senha mestra"),
     h("p", { class: "nota" }, offline ? "Sem internet: abrindo a cópia salva neste celular." : "Seus dados estão sincronizados e protegidos."),
-    pf.row, msg, btn,
+    bioBtn, pf.row, msg, btn,
     h("p", { class: "mut tc", style: "margin-top:12px" }, h("a", { href: "#", onclick: function (e) { e.preventDefault(); esqueciMestra(); } }, "Esqueci a senha mestra")),
     barraConta())));
-  setTimeout(function () { pf.inp.focus(); }, 60);
+  if (bioBtn && bioModo === "android") setTimeout(function () { tentarBio(msg, bioBtn); }, 400);   // no Android já pede a digital sozinho
+  else if (!bioBtn) setTimeout(function () { pf.inp.focus(); }, 60);
 }
 async function desbloquear(pw) {
   var c = await fetchCloud(), cache = readCache(), blob, rev, ut;
@@ -593,7 +598,7 @@ function esqueciMestra() {
     try {
       var c = await fetchCloud(); if (!c) throw netErr();
       var v = await newVault(a.inp.value); v.rev = c.rev; v.ut = c.ut; S = v;
-      await push(); ov.remove(); telaPrincipal(); toast("Novo cofre criado (vazio).");
+      await push(); bioDesligar(); ov.remove(); telaPrincipal(); toast("Novo cofre criado (vazio).");
     } catch (e) { S = null; msg.textContent = erroTxt(e.message); }
   }
   ov = sheet([h("h2", {}, "Esqueci a senha mestra"),
@@ -634,12 +639,29 @@ function cartao(e) {
   var eye = h("button", { class: "b sec sm", onclick: function () { shown = !shown; pw.textContent = shown ? e.pass : "••••••••"; eye.textContent = shown ? "Ocultar" : "Mostrar"; } }, "Mostrar");
   return h("div", { class: "card item" },
     h("div", { class: "row" }, h("div", { class: "grow" }, h("div", { class: "t" }, e.name), e.url ? h("div", { class: "u" }, e.url) : null),
-      h("button", { class: "b sec sm", onclick: function () { editar(e); } }, "Editar")),
+      h("button", { class: "b sec sm", onclick: function () { editar(e); } }, "Editar"),
+      h("button", { class: "b soft sm", "aria-label": "Excluir", title: "Excluir", onclick: function () { excluirEntrada(e); } }, "🗑")),
     h("div", { class: "row", style: "margin-top:8px" }, h("div", { class: "grow u" }, "Login: " + (e.user || "—")),
       e.user ? h("button", { class: "b sec sm", onclick: function () { copiar(e.user, "Login"); } }, "Copiar") : null),
     h("div", { class: "row", style: "margin-top:6px" }, h("div", { class: "grow" }, "Senha: ", pw), eye,
       h("button", { class: "b sec sm", onclick: function () { copiar(e.pass, "Senha"); } }, "Copiar")),
     e.notes ? h("div", { class: "mut", style: "margin-top:6px;white-space:pre-wrap" }, e.notes) : null);
+}
+function confirmar(titulo, texto, okLabel) {
+  return new Promise(function (resolve) {
+    var ov;
+    function fim(v) { ov.remove(); resolve(v); }
+    ov = sheet([h("h2", {}, titulo), h("p", { class: "nota" }, texto),
+      h("div", { class: "row", style: "margin-top:8px" }, h("div", { class: "grow" }),
+        h("button", { class: "b sec", onclick: function () { fim(false); } }, "Cancelar"),
+        h("button", { class: "b bad", onclick: function () { fim(true); } }, okLabel || "Confirmar"))]);
+  });
+}
+async function excluirEntrada(e) {
+  if (!(await confirmar("Excluir “" + e.name + "”?", "Esta ação não pode ser desfeita.", "Excluir"))) return;
+  var i = S.entries.findIndex(function (x) { return x.id === e.id; });
+  if (i >= 0) S.entries[i] = { id: e.id, deleted: true, updated: new Date().toISOString() };
+  await commit("Excluído");
 }
 function menu() {
   var ov;
@@ -649,7 +671,7 @@ function menu() {
     mi("📂 Importar backup (.cofre)", function () { importarBackup(false); }),
     mi("💾 Salvar backup criptografado", salvarBackup),
     mi("🔑 Trocar senha mestra", trocarMestra),
-    window.Android && window.Android.travaDisponivel ? mi("🔒 Trava por digital", segurancaTrava) : null,
+    bioModo ? mi("🔒 Entrar com " + nomeBio(), configBio) : null,
     mi("🔐 Bloquear agora", trancar),
     mi("🚪 Sair da conta", sairDaConta)]);
 }
@@ -669,12 +691,7 @@ function editar(e) {
     if (i >= 0) S.entries[i] = en; else S.entries.push(en);
     ov.remove(); await commit("Salvo");
   }
-  async function excluir() {
-    if (!confirm("Excluir “" + cur.name + "”? Esta ação não pode ser desfeita.")) return;
-    var i = S.entries.findIndex(function (x) { return x.id === cur.id; });
-    if (i >= 0) S.entries[i] = { id: cur.id, deleted: true, updated: new Date().toISOString() };
-    ov.remove(); await commit("Excluído");
-  }
+  async function excluir() { ov.remove(); await excluirEntrada(cur); }
   ov = sheet([h("h2", {}, cur.id ? "Editar" : "Nova senha"),
     h("label", { class: "fl" }, "Aplicativo / site *"), name,
     h("label", { class: "fl" }, "Login / usuário / e-mail"), usr,
@@ -698,7 +715,8 @@ function trocarMestra() {
       var c = await fetchCloud(); if (!c) throw netErr();
       if (c.rev !== S.rev) await resolveConflict();
       var v = await newVault(n.inp.value); v.entries = S.entries; v.rev = S.rev; v.ut = S.ut; S = v;
-      ov.remove(); await commit("Senha mestra alterada");
+      var tinha = bioAtiva(); bioDesligar();
+      ov.remove(); await commit(tinha ? "Senha mestra alterada. Ligue a digital de novo no menu." : "Senha mestra alterada");
     } catch (e) { msg.textContent = e.code === "badpw" ? "Senha mestra atual incorreta" : erroTxt(e.message); }
   }
   ov = sheet([h("h2", {}, "Trocar senha mestra"), h("label", { class: "fl" }, "Senha atual"), o.row, h("label", { class: "fl" }, "Nova senha"), n.row, meter(n.inp),
@@ -762,20 +780,125 @@ function importarTabela() {
       h("button", { class: "b sec", onclick: function () { ov.remove(); } }, "Cancelar"), h("button", { class: "b", onclick: ir }, "Importar"))]);
 }
 
-/* ---------------- trava por digital (só no app Android) ---------------- */
-window.travaResultado = function (ok, msg) {
-  var el = document.getElementById("tr-msg"); if (el) el.textContent = ok ? "Pronto: o app vai pedir sua digital ao abrir ✓" : "A trava não foi ligada" + (msg ? ": " + msg : ".");
-  var sw = document.getElementById("tr-sw"); if (sw) sw.setAttribute("aria-checked", window.Android.travaAtiva() ? "true" : "false");
+/* ---------------- entrar com digital (Android) ou Face ID (iPhone) ---------------- */
+// Android (app): a senha mestra fica cifrada com uma chave do chip de segurança do celular, que só abre com a digital.
+// iPhone/navegador: a senha mestra fica cifrada com um segredo que o Face ID/Touch ID libera (WebAuthn PRF, iOS 18 ou mais).
+var ehIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+var bioModo = "";           // "android" | "web" | ""
+var bioEspera = null;
+function nomeBio() { return ehIOS ? "Face ID" : "digital"; }
+function bioKey() { return "cofre-bio-" + auth.uid; }
+async function detectarBio() {
+  try {
+    if (noApp && window.Android.bioDisponivel) { bioModo = window.Android.bioDisponivel() ? "android" : ""; return; }
+    var seguro = location.protocol === "https:" || location.hostname === "localhost";
+    if (window.PublicKeyCredential && seguro && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable &&
+        await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()) bioModo = "web";
+  } catch (e) { bioModo = ""; }
+}
+function bioAtiva() {
+  try {
+    if (bioModo === "android") return !!window.Android.bioAtiva();
+    if (bioModo === "web") return !!localStorage.getItem(bioKey());
+  } catch (e) {}
+  return false;
+}
+function bioDesligar() {
+  try {
+    if (noApp && window.Android.bioDesativar) window.Android.bioDesativar();
+    if (auth) localStorage.removeItem(bioKey());
+  } catch (e) {}
+}
+// resposta do app Android (chamada pelo código nativo)
+window.bioResultado = function (op, ok, dado) {
+  if (bioEspera && bioEspera.op === op) { var w = bioEspera; bioEspera = null; w.resolve({ ok: ok, dado: dado }); }
 };
-function segurancaTrava() {
-  if (!(window.Android && window.Android.travaDisponivel && window.Android.travaDisponivel())) { toast("Este Android não tem trava por digital"); return; }
-  var sw = h("button", { id: "tr-sw", class: "sw", role: "switch", "aria-checked": window.Android.travaAtiva() ? "true" : "false", "aria-label": "Ligar ou desligar a trava", onclick: function () {
-    if (window.Android.travaAtiva()) { window.Android.desativarTrava(); sw.setAttribute("aria-checked", "false"); document.getElementById("tr-msg").textContent = "Trava desligada."; }
-    else window.Android.ativarTrava();
-  } });
-  sheet([h("h2", {}, "🔒 Segurança"),
-    h("div", { class: "row", style: "margin-top:10px" }, h("div", { class: "grow" }, h("b", {}, "Pedir digital ao abrir o app"), h("div", { class: "mut" }, "Além da senha mestra, o app pede sua digital (ou a senha de tela do celular).")), sw),
-    h("div", { id: "tr-msg", class: "msg ok" })]);
+function bioNativo(op, senha) {
+  return new Promise(function (resolve) {
+    bioEspera = { op: op, resolve: resolve };
+    if (op === "ativar") window.Android.bioAtivar(senha); else window.Android.bioEntrar();
+  });
+}
+function rnd(n) { return crypto.getRandomValues(new Uint8Array(n)); }
+async function webPrf(idBuf, salt) {
+  var a = await navigator.credentials.get({ publicKey: { challenge: rnd(32), rpId: location.hostname,
+    allowCredentials: [{ type: "public-key", id: idBuf }], userVerification: "required", timeout: 60000,
+    extensions: { prf: { eval: { first: salt } } } } });
+  var r = a.getClientExtensionResults();
+  if (!(r.prf && r.prf.results && r.prf.results.first)) throw new Error("PRF_NAO");
+  return r.prf.results.first;
+}
+async function webBioAtivar(senha) {
+  var cred = await navigator.credentials.create({ publicKey: { challenge: rnd(32), rp: { name: "Cofre de Senhas", id: location.hostname },
+    user: { id: rnd(16), name: (auth && auth.email) || "cofre", displayName: (auth && auth.email) || "Cofre de Senhas" },
+    pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+    authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "preferred" },
+    timeout: 60000, attestation: "none", extensions: { prf: {} } } });
+  var ext = cred.getClientExtensionResults();
+  if (!(ext.prf && ext.prf.enabled)) throw new Error("PRF_NAO");
+  var salt = rnd(32), iv = rnd(12);
+  var secret = await webPrf(cred.rawId, salt);
+  var key = await crypto.subtle.importKey("raw", secret, "AES-GCM", false, ["encrypt"]);
+  var ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, key, te.encode(senha)));
+  localStorage.setItem(bioKey(), JSON.stringify({ id: b64(new Uint8Array(cred.rawId)), salt: b64(salt), iv: b64(iv), ct: b64(ct) }));
+}
+async function webBioEntrar() {
+  var d = JSON.parse(localStorage.getItem(bioKey()));
+  var secret = await webPrf(unb64(d.id), unb64(d.salt));
+  var key = await crypto.subtle.importKey("raw", secret, "AES-GCM", false, ["decrypt"]);
+  return td.decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(d.iv) }, key, unb64(d.ct)));
+}
+async function tentarBio(msg, botao) {
+  msg.textContent = ""; botao.disabled = true;
+  try {
+    var senha;
+    if (bioModo === "android") {
+      var r = await bioNativo("entrar");
+      if (!r.ok) {
+        if (r.dado === "invalidada") { msg.textContent = "A digital cadastrada no celular mudou. Digite a senha mestra e ligue de novo no menu."; if (botao.parentNode) botao.remove(); }
+        else if (r.dado !== "cancelado") msg.textContent = r.dado;
+        return;
+      }
+      senha = r.dado;
+    } else senha = await webBioEntrar();
+    await desbloquear(senha); fails = 0; telaPrincipal();
+  } catch (e) {
+    if (e.code === "badpw") { bioDesligar(); msg.textContent = "A senha mestra foi alterada. Digite-a e ligue de novo no menu."; if (botao.parentNode) botao.remove(); }
+    else if (e.name !== "NotAllowedError" && e.name !== "AbortError") msg.textContent = erroTxt(e.message);
+  } finally { botao.disabled = false; }
+}
+function configBio() {
+  var nome = nomeBio(), com = ehIOS ? "o Face ID" : "a sua digital", ov;
+  if (bioAtiva()) {
+    ov = sheet([h("h2", {}, "🔒 Entrar com " + nome),
+      h("p", { class: "nota" }, "Ligado: o cofre abre com " + com + ", sem digitar a senha mestra. A senha mestra continua valendo."),
+      h("div", { class: "row", style: "margin-top:12px" }, h("div", { class: "grow" }),
+        h("button", { class: "b sec", onclick: function () { ov.remove(); } }, "Fechar"),
+        h("button", { class: "b bad", onclick: function () { bioDesligar(); ov.remove(); toast("Desligado"); } }, "Desligar"))]);
+    return;
+  }
+  var pf = pwField({ autocomplete: "current-password", placeholder: "Senha mestra" }), msg = h("div", { class: "msg" });
+  async function ligar() {
+    msg.textContent = "";
+    try {
+      await openVault(await sealVault(S), pf.inp.value);          // confere a senha mestra antes de guardar
+      if (bioModo === "android") {
+        var r = await bioNativo("ativar", pf.inp.value);
+        if (!r.ok) throw new Error(r.dado === "cancelado" ? "Cancelado." : "Não foi possível ligar: " + r.dado);
+      } else await webBioAtivar(pf.inp.value);
+      ov.remove(); toast("Pronto: agora você entra com " + com);
+    } catch (e) {
+      bioDesligar();
+      msg.textContent = e.code === "badpw" ? "Senha mestra incorreta"
+        : e.message === "PRF_NAO" ? "Este aparelho ou navegador não consegue abrir o cofre com " + nome + ". Atualize o iOS (18 ou mais) ou continue com a senha mestra."
+        : (e.name === "NotAllowedError" || e.name === "AbortError") ? "Cancelado." : erroTxt(e.message);
+    }
+  }
+  ov = sheet([h("h2", {}, "🔒 Entrar com " + nome),
+    h("p", { class: "nota" }, "Digite a senha mestra uma vez para ligar. Depois o cofre abre com " + com + "."),
+    pf.row, msg,
+    h("div", { class: "row", style: "margin-top:16px" }, h("div", { class: "grow" }),
+      h("button", { class: "b sec", onclick: function () { ov.remove(); } }, "Cancelar"), h("button", { class: "b", onclick: ligar }, "Ligar"))]);
 }
 
 /* ---------------- bloqueio automático ---------------- */
@@ -798,6 +921,7 @@ async function iniciar() {
       h("p", { class: "nota" }, "Este navegador não permite a criptografia necessária. Abra pelo app instalado ou pelo Chrome/Safari atualizado."))));
     return;
   }
+  await detectarBio();
   // volta do login com Google feito na página entrar.html (site/iPhone)
   var m = /[#&]g=([^&]+)/.exec(location.hash || "");
   if (m) {
