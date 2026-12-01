@@ -1,5 +1,5 @@
 // Guarda o app no celular para abrir mesmo sem internet (os dados continuam criptografados)
-const CACHE = "cofre-senhas-v1";
+const CACHE = "cofre-senhas-v2";
 const ARQUIVOS = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./apple-touch-icon.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARQUIVOS.map(u => new Request(u, {cache: "reload"})))).then(() => self.skipWaiting()));

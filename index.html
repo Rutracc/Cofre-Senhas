@@ -639,7 +639,7 @@ function cartao(e) {
   var eye = h("button", { class: "b sec sm", onclick: function () { shown = !shown; pw.textContent = shown ? e.pass : "••••••••"; eye.textContent = shown ? "Ocultar" : "Mostrar"; } }, "Mostrar");
   return h("div", { class: "card item" },
     h("div", { class: "row" }, h("div", { class: "grow" }, h("div", { class: "t" }, e.name), e.url ? h("div", { class: "u" }, e.url) : null),
-      h("button", { class: "b sec sm", onclick: function () { editar(e); } }, "Editar"),
+      h("button", { class: "b sec sm", onclick: async function () { if (await verificar("Para editar, confirme.")) editar(e); } }, "Editar"),
       h("button", { class: "b soft sm", "aria-label": "Excluir", title: "Excluir", onclick: function () { excluirEntrada(e); } }, "🗑")),
     h("div", { class: "row", style: "margin-top:8px" }, h("div", { class: "grow u" }, "Login: " + (e.user || "—")),
       e.user ? h("button", { class: "b sec sm", onclick: function () { copiar(e.user, "Login"); } }, "Copiar") : null),
@@ -657,8 +657,9 @@ function confirmar(titulo, texto, okLabel) {
         h("button", { class: "b bad", onclick: function () { fim(true); } }, okLabel || "Confirmar"))]);
   });
 }
-async function excluirEntrada(e) {
+async function excluirEntrada(e, jaVerificado) {
   if (!(await confirmar("Excluir “" + e.name + "”?", "Esta ação não pode ser desfeita.", "Excluir"))) return;
+  if (!jaVerificado && !(await verificar("Para excluir, confirme."))) return;
   var i = S.entries.findIndex(function (x) { return x.id === e.id; });
   if (i >= 0) S.entries[i] = { id: e.id, deleted: true, updated: new Date().toISOString() };
   await commit("Excluído");
@@ -691,7 +692,7 @@ function editar(e) {
     if (i >= 0) S.entries[i] = en; else S.entries.push(en);
     ov.remove(); await commit("Salvo");
   }
-  async function excluir() { ov.remove(); await excluirEntrada(cur); }
+  async function excluir() { ov.remove(); await excluirEntrada(cur, true); }
   ov = sheet([h("h2", {}, cur.id ? "Editar" : "Nova senha"),
     h("label", { class: "fl" }, "Aplicativo / site *"), name,
     h("label", { class: "fl" }, "Login / usuário / e-mail"), usr,
@@ -866,6 +867,26 @@ async function tentarBio(msg, botao) {
     if (e.code === "badpw") { bioDesligar(); msg.textContent = "A senha mestra foi alterada. Digite-a e ligue de novo no menu."; if (botao.parentNode) botao.remove(); }
     else if (e.name !== "NotAllowedError" && e.name !== "AbortError") msg.textContent = erroTxt(e.message);
   } finally { botao.disabled = false; }
+}
+// Confirma que é o dono do aparelho antes de editar/excluir: digital/Face ID; sem isso, pede a senha mestra.
+async function verificar(motivo) {
+  try {
+    if (bioModo && bioAtiva()) {
+      if (bioModo === "android") { var r = await bioNativo("entrar"); if (r.ok) return true; if (r.dado !== "cancelado") toast("Não foi possível ler a " + nomeBio()); return false; }
+      await webBioEntrar(); return true;
+    }
+  } catch (e) { if (e.name !== "NotAllowedError" && e.name !== "AbortError") toast("Não foi possível ler a " + nomeBio()); return false; }
+  return new Promise(function (resolve) {
+    var pf = pwField({ autocomplete: "current-password", placeholder: "Senha mestra" }), msg = h("div", { class: "msg" }), ov;
+    async function ok() {
+      try { await openVault(await sealVault(S), pf.inp.value); ov.remove(); resolve(true); }
+      catch (e) { msg.textContent = e.code === "badpw" ? "Senha mestra incorreta" : erroTxt(e.message); }
+    }
+    ov = sheet([h("h2", {}, "Confirme que é você"),
+      h("p", { class: "nota" }, motivo + " Ligue a digital/Face ID no menu para confirmar com um toque."), pf.row, msg,
+      h("div", { class: "row", style: "margin-top:16px" }, h("div", { class: "grow" }),
+        h("button", { class: "b sec", onclick: function () { ov.remove(); resolve(false); } }, "Cancelar"), h("button", { class: "b", onclick: ok }, "Confirmar"))]);
+  });
 }
 function configBio() {
   var nome = nomeBio(), com = ehIOS ? "o Face ID" : "a sua digital", ov;
