@@ -332,7 +332,24 @@ async function chamarAuth(metodo, corpo) {
   if (!x.r.ok) throw new Error((x.j.error && x.j.error.message) || ("HTTP " + x.r.status));
   return x.j;
 }
-function salvarAuth() { try { if (auth) localStorage.setItem(AUTH_KEY, JSON.stringify(auth)); else localStorage.removeItem(AUTH_KEY); } catch (e) {} }
+function salvarAuth() {
+  try { if (auth) localStorage.setItem(AUTH_KEY, JSON.stringify(auth)); else localStorage.removeItem(AUTH_KEY); } catch (e) {}
+  idbSet(AUTH_KEY, auth ? JSON.stringify(auth) : null);   // cópia extra: o iPhone às vezes apaga o localStorage
+  if (auth && auth.email) { try { localStorage.setItem("cofre-ultimo-email", auth.email); } catch (e) {} }
+}
+// segunda cópia da sessão em IndexedDB (mais difícil de o iOS limpar)
+function idbAbrir() {
+  return new Promise(function (ok, no) {
+    try { var r = indexedDB.open("cofre-senhas", 1); r.onupgradeneeded = function () { r.result.createObjectStore("kv"); };
+      r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); }; } catch (e) { no(e); }
+  });
+}
+function idbSet(k, v) {
+  idbAbrir().then(function (db) { var t = db.transaction("kv", "readwrite"); if (v === null) t.objectStore("kv").delete(k); else t.objectStore("kv").put(v, k); }).catch(function () {});
+}
+function idbGet(k) {
+  return idbAbrir().then(function (db) { return new Promise(function (ok) { var q = db.transaction("kv").objectStore("kv").get(k); q.onsuccess = function () { ok(q.result || null); }; q.onerror = function () { ok(null); }; }); }).catch(function () { return null; });
+}
 function guardarSessao(j, email) {
   auth = { uid: j.localId || j.user_id, email: email || j.email || (auth && auth.email) || "",
     token: j.idToken || j.id_token, refresh: j.refreshToken || j.refresh_token,
@@ -484,7 +501,7 @@ window.googleRetorno = async function (refresh, email) {
 };
 
 function telaLogin(modo, prefill, aviso) {
-  var email = h("input", { class: "f", type: "email", autocomplete: "email", autocapitalize: "off", inputmode: "email", placeholder: "seu@email.com", value: prefill || "" });
+  var email = h("input", { class: "f", type: "email", autocomplete: "email", autocapitalize: "off", inputmode: "email", placeholder: "seu@email.com", value: prefill || (function () { try { return localStorage.getItem("cofre-ultimo-email") || ""; } catch (e) { return ""; } })() });
   var pf = pwField({ autocomplete: modo === "in" ? "current-password" : "new-password", placeholder: modo === "in" ? "Senha da conta" : "Crie a senha da conta (mín. 6)" });
   var msg = h("div", { class: "msg" }, aviso || "");
   var ok = h("button", { class: "b full" }, modo === "in" ? "Entrar" : "Criar conta");
@@ -942,6 +959,8 @@ async function iniciar() {
       h("p", { class: "nota" }, "Este navegador não permite a criptografia necessária. Abra pelo app instalado ou pelo Chrome/Safari atualizado."))));
     return;
   }
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}   // pede ao navegador para não apagar os dados
+  if (!auth) { var salvo = await idbGet(AUTH_KEY); if (salvo) { try { auth = JSON.parse(salvo); localStorage.setItem(AUTH_KEY, salvo); } catch (e) {} } }
   await detectarBio();
   // volta do login com Google feito na página entrar.html (site/iPhone)
   var m = /[#&]g=([^&]+)/.exec(location.hash || "");
@@ -955,6 +974,13 @@ async function iniciar() {
   rota();
 }
 if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) navigator.serviceWorker.register("./sw.js").catch(function () {});
+// iPhone aberto no Safari (fora do ícone da tela de início): o iOS apaga os dados do site depois de alguns dias
+if (ehIOS && !navigator.standalone && !window.Android) {
+  var av = h("div", { style: "position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:50;padding:12px 14px;border-radius:18px;background:rgba(20,40,70,.92);border:1px solid rgba(120,200,255,.45);color:#eaf6ff;font-size:13px;line-height:1.35" },
+    "Para o iPhone não pedir seus dados toda vez: toque em Compartilhar (□↑) → Adicionar à Tela de Início e abra sempre pelo ícone. ",
+    h("a", { href: "#", style: "color:#7fd4ff;font-weight:700", onclick: function (e) { e.preventDefault(); av.remove(); } }, "Entendi"));
+  document.body.appendChild(av);
+}
 iniciar();
 })();
 </script>
