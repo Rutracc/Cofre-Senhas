@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; form-action 'none'; base-uri 'none'">
+<meta name="theme-color" content="#02040a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="referrer" content="no-referrer">
+<title>Cofre de Senhas</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Cofre">
+<style>
+  :root{--bg:#000000;--ink:#ffffff;--mute:rgba(255,255,255,.62);--line:rgba(255,255,255,.14);--pri:#00e5ff;--pri2:#00b8cc;--on-pri:#00131a;--bad:#ff6b66;--ok:#34d399;
+    --glass:rgba(255,255,255,.075);--glass2:rgba(255,255,255,.12);--edge:rgba(255,255,255,.22);
+    --hi:inset 0 1px 0 rgba(255,255,255,.38),inset 0 -1px 0 rgba(255,255,255,.06),inset 1px 0 0 rgba(255,255,255,.10),inset -1px 0 0 rgba(255,255,255,.10);
+    color-scheme:dark}
+  *{box-sizing:border-box}
+  html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+  button,input,label,textarea{touch-action:manipulation}
+  html{background:#000}
+  body{margin:0;background:transparent;color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,system-ui,"Segoe UI",Roboto,sans-serif;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);min-height:100vh}
+  /* fundo: luzes suaves atrás do vidro */
+  body::before{content:"";position:fixed;inset:0;z-index:-1;background:
+    radial-gradient(60% 38% at 12% 6%,rgba(0,229,255,.42),transparent 70%),
+    radial-gradient(55% 40% at 98% 28%,rgba(124,92,255,.38),transparent 70%),
+    radial-gradient(70% 45% at 20% 100%,rgba(0,110,255,.36),transparent 70%),
+    radial-gradient(45% 30% at 85% 90%,rgba(0,229,255,.18),transparent 70%),#02040a}
+  .wrap{max-width:560px;margin:0 auto;padding:16px 14px 40px}
+  button{font:inherit;cursor:pointer;border:0;border-radius:999px;color:inherit;background:none}
+  button:disabled{opacity:.55}
+  button:active:not(:disabled){transform:scale(.97)}
+  a{color:var(--pri)}
+
+  /* vidro */
+  header,.card,.box,.sheet,.nav,.seg,.b.sec,input.f,textarea.f,.warn,#toast{-webkit-backdrop-filter:blur(22px) saturate(170%);backdrop-filter:blur(22px) saturate(170%)}
+  header{position:relative;overflow:hidden;color:#fff;border-radius:30px;padding:20px 20px 18px;margin-bottom:14px;
+    background:linear-gradient(145deg,rgba(0,229,255,.50),rgba(70,120,255,.28) 55%,rgba(124,92,255,.30));
+    border:1px solid rgba(255,255,255,.34);box-shadow:var(--hi),0 18px 50px rgba(0,200,255,.20),0 2px 10px rgba(0,0,0,.35)}
+  header::after{content:"";position:absolute;left:-10%;top:-60%;width:120%;height:100%;border-radius:50%;pointer-events:none;
+    background:radial-gradient(closest-side,rgba(255,255,255,.34),transparent);transform:rotate(-8deg)}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:8px;position:relative;z-index:1}
+  .top h1{margin:0;font-size:20px;font-weight:800;letter-spacing:.01em}
+  .nav{background:rgba(255,255,255,.18);color:#fff;min-width:42px;height:38px;font-size:20px;font-weight:800;padding:0 12px;border:1px solid rgba(255,255,255,.30);box-shadow:var(--hi)}
+  header .lbl,header .total,header .sub{position:relative;z-index:1}
+  .lbl{font-size:13px;opacity:.9;margin-top:12px}
+  .total{font-size:42px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1;text-shadow:0 2px 12px rgba(0,0,0,.25)}
+  .sub{font-size:13px;margin-top:8px;opacity:.95}
+  .card{background:linear-gradient(160deg,rgba(255,255,255,.14),rgba(255,255,255,.05));border:1px solid var(--edge);border-radius:26px;padding:14px;margin-bottom:14px;box-shadow:var(--hi),0 10px 30px rgba(0,0,0,.28)}
+  .card.item{margin-bottom:10px;padding:14px 16px;-webkit-backdrop-filter:none;backdrop-filter:none}
+  .center{min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:16px}
+  .box{background:linear-gradient(160deg,rgba(255,255,255,.15),rgba(255,255,255,.05));border:1px solid var(--edge);border-radius:32px;padding:24px;width:100%;max-width:440px;box-shadow:var(--hi),0 24px 70px rgba(0,0,0,.45)}
+  .logo{font-size:38px;margin-bottom:2px;filter:drop-shadow(0 6px 14px rgba(0,229,255,.35))}
+  .box h2,.sheet h2{font-size:22px;margin:0 0 4px;font-weight:800}
+  p.nota{margin:0 0 14px;color:var(--mute);font-size:14px}
+  label.fl{display:block;font-size:13px;color:var(--mute);margin:14px 0 6px}
+  input.f,textarea.f{width:100%;font:inherit;font-size:16px;padding:13px 16px;border:1px solid var(--line);border-radius:18px;background:rgba(0,0,0,.28);color:var(--ink);min-width:0;box-shadow:inset 0 1px 3px rgba(0,0,0,.35)}
+  input.f::placeholder,textarea.f::placeholder{color:rgba(255,255,255,.38)}
+  input.f:focus,textarea.f:focus{outline:none;border-color:rgba(0,229,255,.75);box-shadow:0 0 0 3px rgba(0,229,255,.25),inset 0 1px 3px rgba(0,0,0,.35)}
+  textarea.f{min-height:90px;resize:vertical;border-radius:20px}
+  .b{background:linear-gradient(180deg,#6df3ff,#00cfe8);color:var(--on-pri);padding:14px 20px;font-weight:800;border:1px solid rgba(255,255,255,.45);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 8px 22px rgba(0,229,255,.32)}
+  .b.sec{background:rgba(255,255,255,.10);color:var(--ink);border:1px solid var(--edge);font-weight:600;box-shadow:var(--hi)}
+  .b.bad{background:linear-gradient(180deg,#ff8a85,#e5504a);color:#fff;border-color:rgba(255,255,255,.35);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 8px 22px rgba(255,80,70,.28)}
+  .b.sm{padding:9px 14px;font-size:14px}
+  .b.soft{background:rgba(255,90,80,.16);color:#ffb8b3;border:1px solid rgba(255,130,120,.45);font-weight:600;box-shadow:var(--hi)}
+  .full{width:100%;margin-top:16px}
+  .row{display:flex;gap:8px;align-items:center}
+  .row>*{flex:0 0 auto}.row>.grow{flex:1 1 auto;min-width:0}
+  .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:rgba(0,0,0,.30);border:1px solid var(--line);border-radius:999px;padding:4px;margin-bottom:6px;box-shadow:inset 0 1px 3px rgba(0,0,0,.4)}
+  .seg button{padding:11px 4px;font-weight:700;color:var(--mute)}
+  .seg button.on{background:linear-gradient(180deg,#6df3ff,#00cfe8);color:var(--on-pri);box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 4px 14px rgba(0,229,255,.35)}
+  .ou{text-align:center;color:var(--mute);font-size:13px;margin:14px 0 0}
+  .g{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#fff;color:#4285f4;font-size:13px;font-weight:800;margin-right:6px}
+  .msg{color:var(--bad);font-size:14px;margin-top:8px;min-height:18px}
+  .msg.ok{color:var(--ok)}
+  .warn{border:1px solid rgba(0,229,255,.45);background:rgba(0,229,255,.08);border-radius:20px;padding:12px 14px;font-size:13px;margin:14px 0 0}
+  .meter{height:6px;border-radius:99px;background:rgba(255,255,255,.12);margin-top:8px;overflow:hidden}
+  .meter i{display:block;height:100%;width:0;transition:.2s;border-radius:99px}
+  .mut{color:var(--mute);font-size:13px}
+  .tc{text-align:center}
+  .t{font-weight:700;overflow-wrap:anywhere}
+  .u{color:var(--mute);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pw{font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:1px;word-break:break-all}
+  .empty{text-align:center;color:var(--mute);padding:34px 12px}
+  .status{font-size:13px;color:var(--mute);text-align:center;margin:10px 0}
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+  .sheet{background:linear-gradient(170deg,rgba(40,50,70,.72),rgba(15,20,32,.78));border:1px solid var(--edge);border-bottom:0;border-radius:32px 32px 0 0;padding:14px 18px calc(22px + env(safe-area-inset-bottom));width:100%;max-width:560px;max-height:92vh;overflow:auto;box-shadow:var(--hi),0 -20px 60px rgba(0,0,0,.5)}
+  .sheet::before{content:"";display:block;width:42px;height:5px;border-radius:99px;background:rgba(255,255,255,.3);margin:0 auto 14px}
+  .sheet .mi{display:block;width:100%;text-align:left;padding:15px 10px;border-bottom:1px solid rgba(255,255,255,.10);border-radius:0;font-size:16px}
+  .sheet .mi:last-child{border-bottom:0}
+  .sheet .mi:active{background:rgba(255,255,255,.08)}
+  .sw{width:54px;height:32px;border-radius:99px;background:rgba(255,255,255,.18);position:relative;flex:none;border:1px solid var(--edge)}
+  .sw::after{content:"";position:absolute;top:2px;left:2px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.4);transition:.2s}
+  .sw[aria-checked="true"]{background:linear-gradient(180deg,#6df3ff,#00cfe8)}
+  .sw[aria-checked="true"]::after{left:24px}
+  #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(30,36,50,.78);color:#fff;border:1px solid var(--edge);padding:12px 18px;border-radius:999px;opacity:0;pointer-events:none;transition:.25s;z-index:50;max-width:90vw;font-size:14px;text-align:center;font-weight:600;box-shadow:var(--hi),0 10px 30px rgba(0,0,0,.4)}
+  #toast.on{opacity:1}
+  /* aparelhos sem suporte a desfoque: fundo mais firme para manter a leitura */
+  @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+    .box,.card,.sheet{background:#0c121c}.overlay{background:rgba(0,0,0,.75)}
+  }
+</style>
+</head>
+<body>
+<div id="app"><div class="center"><div class="box"><div class="logo">🔐</div><h2>Cofre de Senhas</h2><p class="nota">Carregando…</p></div></div></div>
+<div id="toast"></div>
+<script>
+(function(){
+"use strict";
+
+/* ====================================================================
+   Cofre de Senhas — mesmo molde do Minhas Contas:
+   uma única página (site/iPhone) que também roda dentro do app Android.
+   Os dados são criptografados NO CELULAR (AES-256-GCM, chave da senha mestra)
+   e só então enviados ao Firebase. O Google/Firebase nunca vê suas senhas.
+   ==================================================================== */
+
+var FB = {
+  apiKey: "AIzaSyDN0F61WWNDioMd8ecxPSIF9lvv_rrlTTs",
+  projectId: "minhas-contas-163dd"
+};
+// Endereço do site (usado pela página de login com Google). Troque se o repositório tiver outro nome.
+var SITE = "https://rutracc.github.io/Cofre-Senhas/";
+var AUTH_KEY = "cofre-senhas-auth";
+var VERSAO = "1.0";
+var MIN_PW = 10, ITER = 600000, AAD = "cofre-v1";
+var NOME_BACKUP = "CofreSenhas-backup.cofre";
+
+var app = document.getElementById("app");
+var auth = null;            // sessão da conta: {uid,email,token,refresh,expira}
+var S = null;               // cofre desbloqueado: {key,salt,iter,entries,rev,ut}
+var offline = false, dirty = false, query = "", cbTimer = null, fails = 0;
+var noApp = !!(window.Android && window.Android.copiar);
+try { auth = JSON.parse(localStorage.getItem(AUTH_KEY) || "null"); } catch (e) {}
+
+/* ---------------- utilidades de tela ---------------- */
+function h(tag, props) {
+  var e = document.createElement(tag);
+  var p = props || {};
+  Object.keys(p).forEach(function (k) {
+    var v = p[k];
+    if (k === "class") e.className = v;
+    else if (k === "value") e.value = v;
+    else if (k.slice(0, 2) === "on") e.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) e.setAttribute(k, v === true ? "" : v);
+  });
+  var kids = [].slice.call(arguments, 2);
+  (function add(list) {
+    list.forEach(function (c) {
+      if (c == null || c === false) return;
+      if (Array.isArray(c)) return add(c);
+      e.append(c.nodeType ? c : document.createTextNode(c));
+    });
+  })(kids);
+  return e;
+}
+function toast(msg) {
+  var t = document.getElementById("toast");
+  t.textContent = msg; t.classList.add("on");
+  clearTimeout(t._t); t._t = setTimeout(function () { t.classList.remove("on"); }, 3200);
+}
+function closeSheets() { [].forEach.call(document.querySelectorAll(".overlay"), function (o) { o.remove(); }); }
+function screen() { closeSheets(); app.replaceChildren.apply(app, arguments); window.scrollTo(0, 0); }
+function sheet(content) {
+  var ov = h("div", { class: "overlay" }, h("div", { class: "sheet" }, content));
+  ov.addEventListener("pointerdown", function (e) { if (e.target === ov) ov.remove(); });
+  document.body.append(ov);
+  return ov;
+}
+function strength(p) {
+  var s = 0;
+  if (p.length >= 10) s++; if (p.length >= 14) s++;
+  if (/[a-z]/.test(p) && /[A-Z]/.test(p)) s++;
+  if (/\d/.test(p)) s++;
+  if (/[^A-Za-z0-9]/.test(p)) s++;
+  return s;
+}
+function meter(input) {
+  var bar = h("i"), lab = h("div", { class: "mut" });
+  function upd() {
+    var s = strength(input.value);
+    bar.style.width = s * 20 + "%";
+    bar.style.background = s <= 2 ? "var(--bad)" : s <= 3 ? "#e0a100" : "var(--ok)";
+    lab.textContent = input.value ? ["Muito fraca", "Muito fraca", "Fraca", "Razoável", "Forte", "Muito forte"][s] : "";
+  }
+  input.addEventListener("input", upd); upd();
+  return h("div", {}, h("div", { class: "meter" }, bar), lab);
+}
+function pwField(props) {
+  var o = { type: "password", autocomplete: "off", autocapitalize: "off", "class": "f" };
+  Object.keys(props || {}).forEach(function (k) { o[k] = props[k]; });
+  var inp = h("input", o);
+  var eye = h("button", { type: "button", class: "b sec sm", onclick: function () {
+    var t = inp.type === "password"; inp.type = t ? "text" : "password"; eye.textContent = t ? "Ocultar" : "Mostrar";
+  } }, "Mostrar");
+  return { inp: inp, row: h("div", { class: "row" }, h("div", { class: "grow" }, inp), eye) };
+}
+function copiar(text, label) {
+  function pronto() {
+    toast(label + " copiado (a área de transferência é limpa em 30s)");
+    clearTimeout(cbTimer);
+    cbTimer = setTimeout(function () { limparCopia(); }, 30000);
+  }
+  if (noApp) { window.Android.copiar(text); pronto(); return; }
+  if (navigator.clipboard) navigator.clipboard.writeText(text).then(pronto, function () { toast("Não foi possível copiar"); });
+  else toast("Não foi possível copiar");
+}
+function limparCopia() {
+  try { if (noApp) window.Android.copiar(""); else if (navigator.clipboard) navigator.clipboard.writeText(""); } catch (e) {}
+}
+
+/* ---------------- criptografia (idêntica ao programa de Windows) ---------------- */
+var te = new TextEncoder(), td = new TextDecoder();
+function b64(u8) { var s = "", C = 0x8000; for (var i = 0; i < u8.length; i += C) s += String.fromCharCode.apply(null, u8.subarray(i, i + C)); return btoa(s); }
+function unb64(s) { var b = atob(s), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+async function deriveKey(pw, salt, iter) {
+  var base = await crypto.subtle.importKey("raw", te.encode(pw), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: salt, iterations: iter }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+function validBlob(b) {
+  return !!b && b.v === 1 && Number.isInteger(b.iter) && b.iter >= 100000 && b.iter <= 10000000 &&
+    typeof b.salt === "string" && typeof b.nonce === "string" && typeof b.ct === "string";
+}
+async function decryptWithKey(blob, key) {
+  var pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(blob.nonce), additionalData: te.encode(AAD) }, key, unb64(blob.ct));
+  var arr = JSON.parse(td.decode(pt));
+  if (!Array.isArray(arr)) throw new Error("Conteúdo do cofre inválido");
+  return arr;
+}
+async function openVault(blob, pw) {
+  if (!validBlob(blob)) throw new Error("Cofre inválido ou corrompido");
+  var salt = unb64(blob.salt);
+  if (salt.length < 16) throw new Error("Cofre inválido ou corrompido");
+  var key = await deriveKey(pw, salt, blob.iter), entries;
+  try { entries = await decryptWithKey(blob, key); }
+  catch (e) { var err = new Error("Senha mestra incorreta"); err.code = "badpw"; throw err; }
+  return { key: key, salt: salt, iter: blob.iter, entries: entries };
+}
+async function newVault(pw) {
+  var salt = crypto.getRandomValues(new Uint8Array(16));
+  return { key: await deriveKey(pw, salt, ITER), salt: salt, iter: ITER, entries: [] };
+}
+async function sealVault(v, entries) {
+  var nonce = crypto.getRandomValues(new Uint8Array(12));
+  var ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce, additionalData: te.encode(AAD) }, v.key, te.encode(JSON.stringify(entries || v.entries))));
+  return { v: 1, iter: v.iter, salt: b64(v.salt), nonce: b64(nonce), ct: b64(ct) };
+}
+function newId() { return Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(8)), function (x) { return ("0" + x.toString(16)).slice(-2); }).join(""); }
+// Une duas listas por id (vence o mais recente). Exclusões ficam como "lápides" para chegar ao outro celular.
+function mergeEntries(a, b) {
+  var m = {};
+  a.concat(b).forEach(function (e) { var c = m[e.id]; if (!c || (e.updated || "") >= (c.updated || "")) m[e.id] = e; });
+  return Object.keys(m).map(function (k) { return m[k]; });
+}
+function live(list) { return list.filter(function (e) { return !e.deleted; }); }
+function genPassword(len) {
+  len = len || 20;
+  var sets = ["abcdefghijkmnopqrstuvwxyz", "ABCDEFGHJKLMNPQRSTUVWXYZ", "23456789", "!@#$%&*?-_+="], all = sets.join("");
+  function rnd(n) { var a = new Uint32Array(1), lim = Math.floor(4294967296 / n) * n, x; do { crypto.getRandomValues(a); x = a[0]; } while (x >= lim); return x % n; }
+  var out = sets.map(function (s) { return s[rnd(s.length)]; });
+  while (out.length < len) out.push(all[rnd(all.length)]);
+  for (var i = out.length - 1; i > 0; i--) { var j = rnd(i + 1), t = out[i]; out[i] = out[j]; out[j] = t; }
+  return out.join("");
+}
+
+/* ---------------- importação de tabelas (Word/Excel/CSV) ---------------- */
+function norm(s) { return (s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim(); }
+function parseTable(text) {
+  text = text.replace(/^﻿/, "");
+  var first = (text.split(/\r?\n/).filter(function (l) { return l.trim(); })[0]) || "";
+  var d = first.indexOf("\t") >= 0 ? "\t" : (first.split(";").length >= first.split(",").length ? ";" : ",");
+  var rows = [], row = [], cur = "", q = false;
+  for (var i = 0; i < text.length; i++) {
+    var c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+    else if (c === '"' && cur === "") q = true;
+    else if (c === d) { row.push(cur); cur = ""; }
+    else if (c === "\n") { row.push(cur); rows.push(row); row = []; cur = ""; }
+    else if (c !== "\r") cur += c;
+  }
+  if (cur !== "" || row.length) { row.push(cur); rows.push(row); }
+  return rows.filter(function (r) { return r.some(function (x) { return x.trim(); }); });
+}
+function toEntries(rows) {
+  if (!rows.length) return [];
+  var pats = { name: /^(app|aplicativo|nome|site|servico|name|titulo)/, user: /(login|usuario|user|e-?mail|conta)/, pass: /(senha|password|pass)/, url: /(url|endereco|link)/, notes: /(obs|nota)/ };
+  var map = {}, hits = 0;
+  rows[0].forEach(function (c, i) {
+    var n = norm(c);
+    for (var k in pats) if (map[k] === undefined && pats[k].test(n)) { map[k] = i; hits++; break; }
+  });
+  var body = rows;
+  if (hits >= 2) body = rows.slice(1); else map = { name: 0, user: 1, pass: 2, url: 3, notes: 4 };
+  function g(r, k) { return map[k] === undefined ? "" : (r[map[k]] || "").trim(); }
+  return body.map(function (r) { return { name: g(r, "name"), user: g(r, "user"), pass: g(r, "pass"), url: g(r, "url"), notes: g(r, "notes") }; })
+    .filter(function (e) { return e.name || e.user || e.pass; });
+}
+
+/* ---------------- Firebase (API REST, como no Minhas Contas) ---------------- */
+function netErr() { var e = new Error("Sem conexão com a internet"); e.net = true; return e; }
+function isNet(e) { return !!e && (e.net || !navigator.onLine); }
+function erroTxt(m) {
+  m = String(m || "");
+  if (/EMAIL_EXISTS/.test(m)) return "Esse e-mail já tem conta. Toque em Entrar.";
+  if (/EMAIL_NOT_FOUND|INVALID_PASSWORD|INVALID_LOGIN_CREDENTIALS/.test(m)) return "E-mail ou senha incorretos.";
+  if (/WEAK_PASSWORD/.test(m)) return "A senha da conta precisa ter pelo menos 6 caracteres.";
+  if (/INVALID_EMAIL|MISSING_EMAIL/.test(m)) return "Digite um e-mail válido.";
+  if (/MISSING_PASSWORD/.test(m)) return "Digite a senha.";
+  if (/OPERATION_NOT_ALLOWED|CONFIGURATION_NOT_FOUND|ADMIN_ONLY/.test(m)) return "O login por e-mail ainda não está ativado no Firebase (Authentication → E-mail/senha).";
+  if (/TOO_MANY_ATTEMPTS/.test(m)) return "Muitas tentativas. Espere alguns minutos e tente de novo.";
+  if (/SEM_BANCO/.test(m)) return "O banco de dados (Firestore) ainda não foi criado no Firebase.";
+  if (/PERMISSION_DENIED/.test(m)) return "O Firebase recusou o acesso. Confira as regras do Firestore (arquivo firestore.rules do projeto).";
+  if (/expirou/.test(m)) return m;
+  if (/Failed to fetch|NetworkError|Load failed|network|Sem conexão/i.test(m)) return "Sem internet agora.";
+  return m || "Erro inesperado.";
+}
+async function http(url, opts) {
+  var r;
+  try { r = await fetch(url, opts); } catch (e) { throw netErr(); }
+  var j = await r.json().catch(function () { return {}; });
+  return { r: r, j: j };
+}
+async function chamarAuth(metodo, corpo) {
+  var x = await http("https://identitytoolkit.googleapis.com/v1/accounts:" + metodo + "?key=" + FB.apiKey,
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+  if (!x.r.ok) throw new Error((x.j.error && x.j.error.message) || ("HTTP " + x.r.status));
+  return x.j;
+}
+function salvarAuth() {
+  try { if (auth) localStorage.setItem(AUTH_KEY, JSON.stringify(auth)); else localStorage.removeItem(AUTH_KEY); } catch (e) {}
+  idbSet(AUTH_KEY, auth ? JSON.stringify(auth) : null);   // cópia extra: o iPhone às vezes apaga o localStorage
+  if (auth && auth.email) { try { localStorage.setItem("cofre-ultimo-email", auth.email); } catch (e) {} }
+}
+// segunda cópia da sessão em IndexedDB (mais difícil de o iOS limpar)
+function idbAbrir() {
+  return new Promise(function (ok, no) {
+    try { var r = indexedDB.open("cofre-senhas", 1); r.onupgradeneeded = function () { r.result.createObjectStore("kv"); };
+      r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); }; } catch (e) { no(e); }
+  });
+}
+function idbSet(k, v) {
+  idbAbrir().then(function (db) { var t = db.transaction("kv", "readwrite"); if (v === null) t.objectStore("kv").delete(k); else t.objectStore("kv").put(v, k); }).catch(function () {});
+}
+function idbGet(k) {
+  return idbAbrir().then(function (db) { return new Promise(function (ok) { var q = db.transaction("kv").objectStore("kv").get(k); q.onsuccess = function () { ok(q.result || null); }; q.onerror = function () { ok(null); }; }); }).catch(function () { return null; });
+}
+function guardarSessao(j, email) {
+  auth = { uid: j.localId || j.user_id, email: email || j.email || (auth && auth.email) || "",
+    token: j.idToken || j.id_token, refresh: j.refreshToken || j.refresh_token,
+    expira: Date.now() + ((+(j.expiresIn || j.expires_in) || 3600) - 120) * 1000 };
+  salvarAuth();
+}
+async function tokenValido() {
+  if (!auth) throw new Error("SEM_LOGIN");
+  if (Date.now() < auth.expira && auth.token) return auth.token;
+  var x = await http("https://securetoken.googleapis.com/v1/token?key=" + FB.apiKey,
+    { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: "grant_type=refresh_token&refresh_token=" + encodeURIComponent(auth.refresh) });
+  if (!x.r.ok) {
+    var m = (x.j.error && x.j.error.message) || ("HTTP " + x.r.status);
+    if (/TOKEN_EXPIRED|USER_DISABLED|USER_NOT_FOUND|INVALID_REFRESH_TOKEN/.test(m)) { sairDaConta(); m = "Sua sessão expirou. Entre de novo."; }
+    throw new Error(m);
+  }
+  guardarSessao(x.j, auth.email);
+  return auth.token;
+}
+function docBase() { return "https://firestore.googleapis.com/v1/projects/" + FB.projectId + "/databases/(default)/documents/cofres/" + encodeURIComponent(auth.uid); }
+function cacheKey() { return "cofre-senhas-cache-" + auth.uid; }
+function readCache() { try { return JSON.parse(localStorage.getItem(cacheKey())); } catch (e) { return null; } }
+function writeCache(blob, rev, ut, isDirty) { try { localStorage.setItem(cacheKey(), JSON.stringify({ blob: blob, rev: rev, ut: ut, dirty: isDirty })); } catch (e) {} }
+
+// Lê o cofre na nuvem. Retorna {blob,rev,ut}, {blob:null} (ainda não existe) ou null (sem internet).
+async function fetchCloud() {
+  if (!navigator.onLine) { offline = true; return null; }
+  try {
+    var t = await tokenValido();
+    var x = await http(docBase(), { headers: { Authorization: "Bearer " + t } });
+    offline = false;
+    var msg = (x.j.error && x.j.error.message) || "";
+    if (x.r.status === 404) {
+      if (/database/i.test(msg) && !/Document/i.test(msg)) throw new Error("SEM_BANCO");
+      return { blob: null, rev: 0, ut: "" };
+    }
+    if (!x.r.ok) throw new Error((x.j.error && (x.j.error.status || msg)) || ("HTTP " + x.r.status));
+    var f = x.j.fields || {};
+    var sv = function (k) { return f[k] && f[k].stringValue; };
+    var iv = function (k) { return f[k] && +f[k].integerValue; };
+    return { blob: { v: iv("v"), iter: iv("iter"), salt: sv("salt"), nonce: sv("nonce"), ct: sv("ct") }, rev: iv("rev") || 0, ut: x.j.updateTime };
+  } catch (e) {
+    if (isNet(e)) { offline = true; return null; }
+    throw e;
+  }
+}
+// Grava só se ninguém alterou o documento desde a última leitura (updateTime). Lança {conflict:true} se alterou.
+async function putCloud(blob, rev, ut) {
+  var t = await tokenValido();
+  var cond = ut ? "currentDocument.updateTime=" + encodeURIComponent(ut) : "currentDocument.exists=false";
+  var body = { fields: {
+    v: { integerValue: "1" }, iter: { integerValue: String(blob.iter) }, salt: { stringValue: blob.salt },
+    nonce: { stringValue: blob.nonce }, ct: { stringValue: blob.ct }, rev: { integerValue: String(rev) },
+    updatedAt: { timestampValue: new Date().toISOString() } } };
+  var x = await http(docBase() + "?" + cond, { method: "PATCH", headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!x.r.ok) {
+    var st = (x.j.error && x.j.error.status) || "", msg = (x.j.error && x.j.error.message) || "";
+    if (/FAILED_PRECONDITION|ABORTED|ALREADY_EXISTS/.test(st) || x.r.status === 409 || x.r.status === 412) { var c = new Error("conflito"); c.conflict = true; throw c; }
+    if (x.r.status === 404 && /database/i.test(msg)) throw new Error("SEM_BANCO");
+    throw new Error(st || msg || ("HTTP " + x.r.status));
+  }
+  return x.j.updateTime;
+}
+async function resolveConflict() {
+  var c = await fetchCloud();
+  if (!c) throw netErr();
+  if (!c.blob) { S.rev = 0; S.ut = ""; return; }
+  if (c.blob.salt !== b64(S.salt)) { var e = new Error("A senha mestra foi alterada em outro aparelho. Desbloqueie novamente."); e.code = "relock"; throw e; }
+  S.entries = mergeEntries(S.entries, await decryptWithKey(c.blob, S.key));
+  S.rev = c.rev; S.ut = c.ut;
+}
+// Grava no celular e na nuvem. Retorna "ok" ou "offline".
+async function push() {
+  for (var tentativa = 0; tentativa < 4; tentativa++) {
+    var blob = await sealVault(S);
+    var salvarLocal = function () { writeCache(blob, S.rev, S.ut, true); dirty = true; offline = true; return "offline"; };
+    if (!navigator.onLine) return salvarLocal();
+    try {
+      var ut = await putCloud(blob, S.rev + 1, S.ut);
+      S.rev += 1; S.ut = ut; writeCache(blob, S.rev, S.ut, false); dirty = false; offline = false;
+      return "ok";
+    } catch (e) {
+      if (e.conflict) {
+        try { await resolveConflict(); continue; }
+        catch (e2) { if (isNet(e2)) return salvarLocal(); throw e2; }
+      }
+      if (isNet(e)) return salvarLocal();
+      throw e;
+    }
+  }
+  throw new Error("Não foi possível sincronizar agora. Tente novamente.");
+}
+async function commit(okMsg) {
+  try {
+    var r = await push();
+    toast(r === "ok" ? okMsg : "Sem internet: salvo só neste celular. Sincroniza quando voltar.");
+  } catch (e) {
+    if (e.code === "relock") { trancar(); toast(e.message); return; }
+    toast(erroTxt(e.message));
+  }
+  telaPrincipal();
+}
+function sairDaConta() {
+  bioDesligar();
+  try { if (auth) localStorage.removeItem(cacheKey()); } catch (e) {}
+  auth = null; salvarAuth(); S = null; dirty = false; offline = false;
+  rota();
+}
+
+/* ---------------- rotas ---------------- */
+async function rota(aviso) {
+  if (!auth) return telaLogin("in", "", aviso);
+  if (S) return telaPrincipal();
+  try {
+    var c = await fetchCloud();
+    if (c && !c.blob) return telaCriar();
+    if (!c && !readCache()) return telaSemCofre();
+    return telaDesbloquear();
+  } catch (e) { return telaErro(erroTxt(e.message)); }
+}
+function telaErro(msg) {
+  screen(h("div", { class: "center" }, h("div", { class: "box" }, h("h2", {}, "Algo deu errado"), h("p", { class: "nota" }, msg),
+    h("button", { class: "b full", onclick: function () { rota(); } }, "Tentar de novo"),
+    auth ? h("button", { class: "b sec full", onclick: sairDaConta }, "Sair da conta") : null)));
+}
+function telaSemCofre() {
+  screen(h("div", { class: "center" }, h("div", { class: "box" }, h("h2", {}, "Sem conexão"),
+    h("p", { class: "nota" }, "Este celular ainda não tem uma cópia do cofre. Conecte-se à internet para baixá-lo."),
+    h("button", { class: "b full", onclick: function () { rota(); } }, "Tentar de novo"),
+    h("button", { class: "b sec full", onclick: sairDaConta }, "Sair da conta"))));
+}
+function trancar() { S = null; query = ""; closeSheets(); rota(); }
+
+/* ---------------- login ---------------- */
+var instalarEvt = null;
+window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); instalarEvt = e; var b = document.getElementById("instalar"); if (b) b.style.display = "block"; });
+
+function loginGoogle() {
+  if (noApp && window.Android.abrirNavegador) { window.Android.abrirNavegador(SITE + "entrar.html?app=1"); toast("Conclua o login no navegador e volte ao app."); return; }
+  location.href = location.href.replace(/[#?].*$/, "").replace(/[^/]*$/, "") + "entrar.html";
+}
+// Recebe o login feito pela página entrar.html (Google): vem só o "refresh token" da conta.
+window.googleRetorno = async function (refresh, email) {
+  if (!refresh) return;
+  auth = { uid: "", email: email || "", token: "", refresh: refresh, expira: 0 };
+  try { await tokenValido(); salvarAuth(); S = null; rota(); }
+  catch (e) { auth = null; salvarAuth(); telaLogin("in", "", erroTxt(e.message)); }
+};
+
+function telaLogin(modo, prefill, aviso) {
+  var email = h("input", { class: "f", type: "email", autocomplete: "email", autocapitalize: "off", inputmode: "email", placeholder: "seu@email.com", value: prefill || (function () { try { return localStorage.getItem("cofre-ultimo-email") || ""; } catch (e) { return ""; } })() });
+  var pf = pwField({ autocomplete: modo === "in" ? "current-password" : "new-password", placeholder: modo === "in" ? "Senha da conta" : "Crie a senha da conta (mín. 6)" });
+  var msg = h("div", { class: "msg" }, aviso || "");
+  var ok = h("button", { class: "b full" }, modo === "in" ? "Entrar" : "Criar conta");
+  async function ir() {
+    msg.textContent = ""; msg.className = "msg"; ok.disabled = true;
+    try {
+      var j = await chamarAuth(modo === "in" ? "signInWithPassword" : "signUp", { email: email.value.trim(), password: pf.inp.value, returnSecureToken: true });
+      guardarSessao(j, email.value.trim()); S = null; rota();
+    } catch (e) { msg.textContent = erroTxt(e.message); ok.disabled = false; }
+  }
+  ok.addEventListener("click", ir);
+  pf.inp.addEventListener("keydown", function (e) { if (e.key === "Enter") ir(); });
+  var esqueci = h("button", { class: "mut", style: "text-decoration:underline", onclick: async function () {
+    if (!email.value.trim()) { msg.textContent = "Digite seu e-mail acima e toque de novo."; return; }
+    try { await chamarAuth("sendOobCode", { requestType: "PASSWORD_RESET", email: email.value.trim() }); msg.className = "msg ok"; msg.textContent = "Enviamos um e-mail para criar uma nova senha da conta. Veja também o spam."; }
+    catch (e) { msg.className = "msg"; msg.textContent = erroTxt(e.message); }
+  } }, "Esqueci a senha da conta");
+  var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  var inst = (window.navigator.standalone === true) || (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
+  screen(h("div", { class: "center" }, h("div", { class: "box" },
+    h("div", { class: "logo" }, "🔐"), h("h2", {}, "Cofre de Senhas"),
+    h("p", { class: "nota" }, "Entre para acessar suas senhas em qualquer celular."),
+    h("div", { class: "seg" },
+      h("button", { class: modo === "in" ? "on" : "", onclick: function () { telaLogin("in", email.value); } }, "Entrar"),
+      h("button", { class: modo === "up" ? "on" : "", onclick: function () { telaLogin("up", email.value); } }, "Criar conta")),
+    h("label", { class: "fl" }, "E-mail"), email,
+    h("label", { class: "fl" }, modo === "in" ? "Senha da conta" : "Senha da conta (só para entrar)"), pf.row,
+    msg, ok,
+    h("div", { class: "ou" }, "ou"),
+    h("button", { class: "b sec full", style: "margin-top:10px", onclick: loginGoogle }, h("span", { class: "g" }, "G"), "Continuar com Google"),
+    modo === "in" ? h("div", { class: "tc", style: "margin-top:12px" }, esqueci) : null,
+    h("p", { class: "mut", style: "margin-top:14px" }, "A senha da conta só serve para entrar. Em seguida você usa a senha mestra, que criptografa os dados."),
+    h("button", { id: "instalar", class: "b sec full", style: "display:" + (instalarEvt ? "block" : "none"), onclick: function () { if (instalarEvt) instalarEvt.prompt(); } }, "📲 Instalar app no celular"),
+    (ios && !inst) ? h("div", { class: "warn" }, "📲 Instalar no iPhone: toque em Compartilhar (quadrado com a seta ↑) e depois em Adicionar à Tela de Início.") : null)));
+}
+
+/* ---------------- criar / desbloquear ---------------- */
+function barraConta() {
+  return h("div", { class: "mut tc", style: "margin-top:14px" }, "Conta: " + (auth.email || "Google") + " · ",
+    h("a", { href: "#", onclick: function (e) { e.preventDefault(); sairDaConta(); } }, "trocar de conta"));
+}
+function telaCriar() {
+  var a = pwField({ autocomplete: "new-password" }), b = pwField({ autocomplete: "new-password" });
+  var msg = h("div", { class: "msg" }), btn = h("button", { class: "b full" }, "Criar cofre");
+  btn.addEventListener("click", async function () {
+    msg.textContent = "";
+    if (a.inp.value.length < MIN_PW) { msg.textContent = "Use pelo menos " + MIN_PW + " caracteres."; return; }
+    if (a.inp.value !== b.inp.value) { msg.textContent = "As senhas não conferem."; return; }
+    btn.disabled = true; btn.textContent = "Criando…";
+    try {
+      var v = await newVault(a.inp.value); v.rev = 0; v.ut = ""; S = v;
+      if ((await push()) !== "ok") throw new Error("Precisa de internet para criar o cofre pela primeira vez.");
+      telaPrincipal();
+    } catch (e) { S = null; msg.textContent = erroTxt(e.message); btn.disabled = false; btn.textContent = "Criar cofre"; }
+  });
+  screen(h("div", { class: "center" }, h("div", { class: "box" },
+    h("h2", {}, "Criar a senha mestra"),
+    h("p", { class: "nota" }, "Ela protege todas as suas senhas. Os dados são criptografados no seu celular antes de ir para a nuvem."),
+    h("label", { class: "fl" }, "Senha mestra"), a.row, meter(a.inp),
+    h("label", { class: "fl" }, "Repita a senha mestra"), b.row,
+    h("div", { class: "warn" }, "⚠️ Se você esquecer a senha mestra, ninguém consegue recuperar os dados — nem eu, nem o Google. Anote-a em um lugar seguro."),
+    msg, btn,
+    h("p", { class: "mut tc", style: "margin-top:12px" }, h("a", { href: "#", onclick: function (e) { e.preventDefault(); importarBackup(true); } }, "Já tenho um backup (.cofre) do computador")),
+    barraConta())));
+}
+function telaDesbloquear() {
+  var pf = pwField({ autocomplete: "current-password", placeholder: "Senha mestra" });
+  var msg = h("div", { class: "msg" }), btn = h("button", { class: "b full" }, "Desbloquear");
+  var bioBtn = (bioModo && bioAtiva()) ? h("button", { class: "b full", style: "margin:4px 0 14px" }, "🔓 Entrar com " + nomeBio()) : null;
+  if (bioBtn) bioBtn.addEventListener("click", function () { tentarBio(msg, bioBtn); });
+  async function ir() {
+    msg.textContent = ""; btn.disabled = true; btn.textContent = "Verificando…";
+    try { await desbloquear(pf.inp.value); pf.inp.value = ""; fails = 0; telaPrincipal(); }
+    catch (e) {
+      if (e.code === "badpw") { fails++; await new Promise(function (r) { setTimeout(r, Math.min(fails, 5) * 700); }); }
+      msg.textContent = erroTxt(e.message); btn.disabled = false; btn.textContent = "Desbloquear"; pf.inp.select();
+    }
+  }
+  btn.addEventListener("click", ir);
+  pf.inp.addEventListener("keydown", function (e) { if (e.key === "Enter") ir(); });
+  screen(h("div", { class: "center" }, h("div", { class: "box" },
+    h("div", { class: "logo" }, "🔐"), h("h2", {}, "Digite a senha mestra"),
+    h("p", { class: "nota" }, offline ? "Sem internet: abrindo a cópia salva neste celular." : "Seus dados estão sincronizados e protegidos."),
+    bioBtn, pf.row, msg, btn,
+    h("p", { class: "mut tc", style: "margin-top:12px" }, h("a", { href: "#", onclick: function (e) { e.preventDefault(); esqueciMestra(); } }, "Esqueci a senha mestra")),
+    barraConta())));
+  if (bioBtn && bioModo === "android") setTimeout(function () { tentarBio(msg, bioBtn); }, 400);   // no Android já pede a digital sozinho
+  else if (!bioBtn) setTimeout(function () { pf.inp.focus(); }, 60);
+}
+async function desbloquear(pw) {
+  var c = await fetchCloud(), cache = readCache(), blob, rev, ut;
+  if (c && c.blob) { blob = c.blob; rev = c.rev; ut = c.ut; }
+  else if (!c && cache) { blob = cache.blob; rev = cache.rev; ut = cache.ut; }
+  else throw new Error("Cofre não encontrado.");
+  var v = await openVault(blob, pw);
+  S = { key: v.key, salt: v.salt, iter: v.iter, entries: v.entries, rev: rev, ut: ut };
+  if (c && cache && cache.dirty && cache.blob.salt === blob.salt) {
+    // havia alterações feitas sem internet: junta e envia
+    try { S.entries = mergeEntries(S.entries, await decryptWithKey(cache.blob, S.key)); await push(); } catch (e) {}
+  } else if (c) writeCache(blob, rev, ut, false);
+  else dirty = !!(cache && cache.dirty);
+}
+function esqueciMestra() {
+  var a = pwField({ autocomplete: "new-password" }), b = pwField({ autocomplete: "new-password" });
+  var conf = h("input", { class: "f", placeholder: "Digite APAGAR", autocomplete: "off" }), msg = h("div", { class: "msg" }), ov;
+  async function ir() {
+    msg.textContent = "";
+    if (conf.value.trim() !== "APAGAR") { msg.textContent = "Digite APAGAR para confirmar."; return; }
+    if (a.inp.value.length < MIN_PW) { msg.textContent = "Use pelo menos " + MIN_PW + " caracteres."; return; }
+    if (a.inp.value !== b.inp.value) { msg.textContent = "As senhas não conferem."; return; }
+    try {
+      var c = await fetchCloud(); if (!c) throw netErr();
+      var v = await newVault(a.inp.value); v.rev = c.rev; v.ut = c.ut; S = v;
+      await push(); bioDesligar(); ov.remove(); telaPrincipal(); toast("Novo cofre criado (vazio).");
+    } catch (e) { S = null; msg.textContent = erroTxt(e.message); }
+  }
+  ov = sheet([h("h2", {}, "Esqueci a senha mestra"),
+    h("div", { class: "warn" }, "Não existe como recuperar os dados antigos: eles foram criptografados com essa senha. Você pode apagar o cofre e começar um novo, vazio. Se tiver um backup (.cofre) ou o programa no computador, dá para restaurar depois."),
+    h("label", { class: "fl" }, "Nova senha mestra"), a.row, meter(a.inp), h("label", { class: "fl" }, "Repita"), b.row,
+    h("label", { class: "fl" }, "Confirmação"), conf, msg,
+    h("div", { class: "row", style: "margin-top:16px" }, h("div", { class: "grow" }),
+      h("button", { class: "b sec", onclick: function () { ov.remove(); } }, "Cancelar"), h("button", { class: "b bad", onclick: ir }, "Apagar e recomeçar"))]);
+}
+
+/* ---------------- tela principal ---------------- */
+function telaPrincipal() {
+  if (!S) return;
+  var search = h("input", { class: "f grow", type: "search", placeholder: "Buscar…", value: query });
+  search.addEventListener("input", function () { query = search.value; lista(); });
+  var n = live(S.entries).length;
+  screen(h("div", { class: "wrap" },
+    h("header", {},
+      h("div", { class: "top" }, h("h1", {}, "🔐 Cofre de Senhas"), h("button", { class: "nav", "aria-label": "Menu", onclick: menu }, "⋮")),
+      h("div", { class: "lbl" }, "Senhas guardadas"), h("div", { class: "total" }, String(n)),
+      h("div", { class: "sub" }, (offline || dirty) ? "⚠️ Pendente: sem internet, salvo só neste celular" : "☁️ Sincronizado · " + (auth.email || "conta Google"))),
+    h("div", { class: "card" }, h("div", { class: "row" }, search, h("button", { class: "b", onclick: function () { editar(); } }, "+ Nova"))),
+    h("div", { id: "lista" }),
+    h("div", { class: "status" }, "Cofre de Senhas · versão " + VERSAO)));
+  lista();
+  bump();
+}
+function lista() {
+  var box = document.getElementById("lista"); if (!box) return;
+  var q = query.trim().toLowerCase(), all = live(S.entries);
+  var itens = all.filter(function (e) { return !q || [e.name, e.user, e.url, e.notes].some(function (x) { return (x || "").toLowerCase().indexOf(q) >= 0; }); })
+    .sort(function (a, b) { return (a.name || "").localeCompare(b.name || "", "pt-BR", { sensitivity: "base" }); });
+  if (!itens.length) { box.replaceChildren(h("div", { class: "empty" }, all.length ? "Nada encontrado." : "Nenhuma senha salva ainda. Toque em “+ Nova” ou use o menu ⋮ para importar.")); return; }
+  box.replaceChildren.apply(box, itens.map(cartao));
+}
+function cartao(e) {
+  var shown = false, pw = h("span", { class: "pw" }, "••••••••");
+  var eye = h("button", { class: "b sec sm", onclick: function () { shown = !shown; pw.textContent = shown ? e.pass : "••••••••"; eye.textContent = shown ? "Ocultar" : "Mostrar"; } }, "Mostrar");
+  return h("div", { class: "card item" },
+    h("div", { class: "row" }, h("div", { class: "grow" }, h("div", { class: "t" }, e.name), e.url ? h("div", { class: "u" }, e.url) : null),
+      h("button", { class: "b sec sm", onclick: async function () { if (await verificar("Para editar, confirme.")) editar(e); } }, "Editar"),
+      h("button", { class: "b soft sm", "aria-label": "Excluir", title: "Excluir", onclick: function () { excluirEntrada(e); } }, "🗑")),
+    h("div", { class: "row", style: "margin-top:8px" }, h("div", { class: "grow u" }, "Login: " + (e.user || "—")),
+      e.user ? h("button", { class: "b sec sm", onclick: function () { copiar(e.user, "Login"); } }, "Copiar") : null),
+    h("div", { class: "row", style: "margin-top:6px" }, h("div", { class: "grow" }, "Senha: ", pw), eye,
+      h("button", { class: "b sec sm", onclick: function () { copiar(e.pass, "Senha"); } }, "Copiar")),
+    e.notes ? h("div", { class: "mut", style: "margin-top:6px;white-space:pre-wrap" }, e.notes) : null);
+}
+function confirmar(titulo, texto, okLabel) {
+  return new Promise(function (resolve) {
+    var ov;
+    function fim(v) { ov.remove(); resolve(v); }
+    ov = sheet([h("h2", {}, titulo), h("p", { class: "nota" }, texto),
+      h("div", { class: "row", style: "margin-top:8px" }, h("div", { class: "grow" }),
+        h("button", { class: "b sec", onclick: function () { fim(false); } }, "Cancelar"),
+        h("button", { class: "b bad", onclick: function () { fim(true); } }, okLabel || "Confirmar"))]);
+  });
+}
+async function excluirEntrada(e, jaVerificado) {
+  if (!(await confirmar("Excluir “" + e.name + "”?", "Esta ação não pode ser desfeita.", "Excluir"))) return;
+  if (!jaVerificado && !(await verificar("Para excluir, confirme."))) return;
+  var i = S.entries.findIndex(function (x) { return x.id === e.id; });
+  if (i >= 0) S.entries[i] = { id: e.id, deleted: true, updated: new Date().toISOString() };
+  await commit("Excluído");
+}
+function menu() {
+  var ov;
+  function mi(label, fn) { return h("button", { class: "mi", onclick: function () { ov.remove(); fn(); } }, label); }
+  ov = sheet([h("h2", {}, "Menu"),
+    mi("📥 Importar tabela (Word/Excel)", importarTabela),
+    mi("📂 Importar backup (.cofre)", function () { importarBackup(false); }),
+    mi("💾 Salvar backup criptografado", salvarBackup),
+    mi("🔑 Trocar senha mestra", trocarMestra),
+    bioModo ? mi("🔒 Entrar com " + nomeBio(), configBio) : null,
+    mi("🔐 Bloquear agora", trancar),
+    mi("🚪 Sair da conta", sairDaConta)]);
+}
+
+/* ---------------- janelas ---------------- */
+function editar(e) {
+  var cur = e || { id: "", name: "", user: "", pass: "", url: "", notes: "" };
+  var name = h("input", { class: "f", value: cur.name, autocomplete: "off" }), usr = h("input", { class: "f", value: cur.user, autocomplete: "off", autocapitalize: "off" });
+  var pf = pwField({ value: cur.pass, autocomplete: "new-password" });
+  var url = h("input", { class: "f", value: cur.url, autocomplete: "off", autocapitalize: "off" }), notes = h("textarea", { class: "f", value: cur.notes });
+  var gen = h("button", { type: "button", class: "b sec sm", onclick: function () { pf.inp.value = genPassword(); pf.inp.type = "text"; pf.inp.dispatchEvent(new Event("input")); } }, "Gerar senha forte");
+  var msg = h("div", { class: "msg" }), ov;
+  async function salvar() {
+    if (!name.value.trim()) { msg.textContent = "Informe o nome do aplicativo/site."; return; }
+    var en = { id: cur.id || newId(), name: name.value.trim(), user: usr.value, pass: pf.inp.value, url: url.value, notes: notes.value, updated: new Date().toISOString() };
+    var i = S.entries.findIndex(function (x) { return x.id === en.id; });
+    if (i >= 0) S.entries[i] = en; else S.entries.push(en);
+    ov.remove(); await commit("Salvo");
+  }
+  async function excluir() { ov.remove(); await excluirEntrada(cur, true); }
+  ov = sheet([h("h2", {}, cur.id ? "Editar" : "Nova senha"),
+    h("label", { class: "fl" }, "Aplicativo / site *"), name,
+    h("label", { class: "fl" }, "Login / usuário / e-mail"), usr,
+    h("label", { class: "fl" }, "Senha"), pf.row, h("div", { style: "margin-top:8px" }, gen), meter(pf.inp),
+    h("label", { class: "fl" }, "Endereço (opcional)"), url,
+    h("label", { class: "fl" }, "Observações (opcional)"), notes, msg,
+    h("div", { class: "row", style: "margin-top:16px" },
+      cur.id ? h("button", { class: "b bad", onclick: excluir }, "Excluir") : null, h("div", { class: "grow" }),
+      h("button", { class: "b sec", onclick: function () { ov.remove(); } }, "Cancelar"), h("button", { class: "b", onclick: salvar }, "Salvar"))]);
+  if (!cur.id) setTimeout(function () { name.focus(); }, 60);
+}
+function trocarMestra() {
+  var o = pwField({ autocomplete: "current-password" }), n = pwField({ autocomplete: "new-password" }), n2 = pwField({ autocomplete: "new-password" });
+  var msg = h("div", { class: "msg" }), ov;
+  async function ir() {
+    msg.textContent = "";
+    if (n.inp.value.length < MIN_PW) { msg.textContent = "A nova senha precisa ter pelo menos " + MIN_PW + " caracteres."; return; }
+    if (n.inp.value !== n2.inp.value) { msg.textContent = "As novas senhas não conferem."; return; }
+    try {
+      await openVault(await sealVault(S), o.inp.value); // confere a senha atual
+      var c = await fetchCloud(); if (!c) throw netErr();
+      if (c.rev !== S.rev) await resolveConflict();
+      var v = await newVault(n.inp.value); v.entries = S.entries; v.rev = S.rev; v.ut = S.ut; S = v;
+      var tinha = bioAtiva(); bioDesligar();
+      ov.remove(); await commit(tinha ? "Senha mestra alterada. Ligue a digital de novo no menu." : "Senha mestra alterada");
+    } catch (e) { msg.textContent = e.code === "badpw" ? "Senha mestra atual incorreta" : erroTxt(e.message); }
+  }
+  ov = sheet([h("h2", {}, "Trocar senha mestra"), h("label", { class: "fl" }, "Senha atual"), o.row, h("label", { class: "fl" }, "Nova senha"), n.row, meter(n.inp),
+    h("label", { class: "fl" }, "Repita a nova senha"), n2.row, msg,
+    h("div", { class: "row", style: "margin-top:16px" }, h("div", { class: "grow" }),
+      h("button", { class: "b sec", onclick: function () { ov.remove(); } }, "Cancelar"), h("button", { class: "b", onclick: ir }, "Trocar"))]);
+}
+async function salvarBackup() {
+  var txt = JSON.stringify(await sealVault(S, live(S.entries)), null, 2);
+  if (window.Android && window.Android.salvarBackup) {
+    var r = window.Android.salvarBackup(txt);
+    toast(r === "ok" ? "Backup salvo na pasta Download: " + NOME_BACKUP : r === "permissao" ? "Permita o acesso ao armazenamento e tente de novo" : "Não foi possível salvar: " + r);
+    return;
+  }
+  var a = h("a", { href: URL.createObjectURL(new Blob([txt], { type: "application/octet-stream" })), download: "cofre-" + new Date().toISOString().slice(0, 10) + ".cofre" });
+  document.body.append(a); a.click(); a.remove();
+  toast("Backup baixado. Ele continua protegido pela senha mestra.");
+}
+// Importa um .cofre (deste app ou do programa de Windows)
+function importarBackup(criando) {
+  var inp = h("input", { type: "file", style: "display:none" }); document.body.append(inp);
+  inp.addEventListener("change", async function () {
+    var f = inp.files[0]; inp.remove(); if (!f) return;
+    var blob; try { blob = JSON.parse(await f.text()); } catch (e) { toast("Arquivo inválido"); return; }
+    var pf = pwField({ autocomplete: "off" }), msg = h("div", { class: "msg" }), ov;
+    async function ir() {
+      msg.textContent = "";
+      try {
+        var v = await openVault(blob, pf.inp.value);
+        if (criando) {
+          v.rev = 0; v.ut = ""; S = v;
+          if ((await push()) !== "ok") { S = null; throw new Error("Precisa de internet para criar o cofre."); }
+          ov.remove(); telaPrincipal(); toast("Backup restaurado. A senha mestra é a do backup.");
+        } else { S.entries = mergeEntries(S.entries, v.entries); ov.remove(); await commit(live(v.entries).length + " registro(s) importados"); }
+      } catch (e) { if (criando) S = null; msg.textContent = erroTxt(e.message); }
+    }
+    ov = sheet([h("h2", {}, "Senha mestra do backup"), h("p", { class: "nota" }, "Digite a senha mestra que protegia este arquivo."), pf.row, msg,
+      h("div", { class: "row", style: "margin-top:16px" }, h("div", { class: "grow" }),
+        h("button", { class: "b sec", onclick: function () { ov.remove(); } }, "Cancelar"), h("button", { class: "b", onclick: ir }, "Importar"))]);
+  });
+  inp.click();
+}
+function importarTabela() {
+  var ta = h("textarea", { class: "f", style: "min-height:140px", placeholder: "Cole aqui a tabela copiada do Word/Excel…" });
+  var file = h("input", { type: "file", accept: ".csv,.txt,.tsv", style: "color:var(--mute)" });
+  var info = h("div", { class: "mut", style: "margin-top:8px" }), ov, parsed = [];
+  function upd() { parsed = toEntries(parseTable(ta.value)); info.textContent = parsed.length ? parsed.length + " registro(s) prontos para importar." : ""; }
+  ta.addEventListener("input", upd);
+  file.addEventListener("change", async function () { if (file.files[0]) { ta.value = await file.files[0].text(); upd(); } });
+  async function ir() {
+    if (!parsed.length) { toast("Nada para importar"); return; }
+    var now = new Date().toISOString();
+    parsed.forEach(function (e) { S.entries.push({ name: e.name || "(sem nome)", user: e.user, pass: e.pass, url: e.url, notes: e.notes, id: newId(), updated: now }); });
+    ov.remove(); await commit(parsed.length + " registro(s) importados");
+  }
+  ov = sheet([h("h2", {}, "Importar tabela"),
+    h("p", { class: "nota" }, "No Word/Excel, selecione a tabela, copie e cole aqui. Colunas: Aplicativo, Login, Senha (cabeçalho opcional). Também aceita .csv/.txt."),
+    ta, h("label", { class: "fl" }, "ou escolha um arquivo"), file, info,
+    h("p", { class: "mut" }, "Depois de conferir, apague o arquivo antigo com as senhas em texto."),
+    h("div", { class: "row", style: "margin-top:12px" }, h("div", { class: "grow" }),
+      h("button", { class: "b sec", onclick: function () { ov.remove(); } }, "Cancelar"), h("button", { class: "b", onclick: ir }, "Importar"))]);
+}
+
+/* ---------------- entrar com digital (Android) ou Face ID (iPhone) ---------------- */
+// Android (app): a senha mestra fica cifrada com uma chave do chip de segurança do celular, que só abre com a digital.
+// iPhone/navegador: a senha mestra fica cifrada com um segredo que o Face ID/Touch ID libera (WebAuthn PRF, iOS 18 ou mais).
+var ehIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+var bioModo = "";           // "android" | "web" | ""
+var bioEspera = null;
+function nomeBio() { return ehIOS ? "Face ID" : "digital"; }
+function bioKey() { return "cofre-bio-" + auth.uid; }
+async function detectarBio() {
+  try {
+    if (noApp && window.Android.bioDisponivel) { bioModo = window.Android.bioDisponivel() ? "android" : ""; return; }
+    var seguro = location.protocol === "https:" || location.hostname === "localhost";
+    if (window.PublicKeyCredential && seguro && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable &&
+        await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()) bioModo = "web";
+  } catch (e) { bioModo = ""; }
+}
+function bioAtiva() {
+  try {
+    if (bioModo === "android") return !!window.Android.bioAtiva();
+    if (bioModo === "web") return !!localStorage.getItem(bioKey());
+  } catch (e) {}
+  return false;
+}
+function bioDesligar() {
+  try {
+    if (noApp && window.Android.bioDesativar) window.Android.bioDesativar();
+    if (auth) localStorage.removeItem(bioKey());
+  } catch (e) {}
+}
+// resposta do app Android (chamada pelo código nativo)
+window.bioResultado = function (op, ok, dado) {
+  if (bioEspera && bioEspera.op === op) { var w = bioEspera; bioEspera = null; w.resolve({ ok: ok, dado: dado }); }
+};
+function bioNativo(op, senha) {
+  return new Promise(function (resolve) {
+    bioEspera = { op: op, resolve: resolve };
+    if (op === "ativar") window.Android.bioAtivar(senha); else window.Android.bioEntrar();
+  });
+}
+function rnd(n) { return crypto.getRandomValues(new Uint8Array(n)); }
+async function webPrf(idBuf, salt) {
+  var a = await navigator.credentials.get({ publicKey: { challenge: rnd(32), rpId: location.hostname,
+    allowCredentials: [{ type: "public-key", id: idBuf }], userVerification: "required", timeout: 60000,
+    extensions: { prf: { eval: { first: salt } } } } });
+  var r = a.getClientExtensionResults();
+  if (!(r.prf && r.prf.results && r.prf.results.first)) throw new Error("PRF_NAO");
+  return r.prf.results.first;
+}
+async function webBioAtivar(senha) {
+  var cred = await navigator.credentials.create({ publicKey: { challenge: rnd(32), rp: { name: "Cofre de Senhas", id: location.hostname },
+    user: { id: rnd(16), name: (auth && auth.email) || "cofre", displayName: (auth && auth.email) || "Cofre de Senhas" },
+    pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+    authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "preferred" },
+    timeout: 60000, attestation: "none", extensions: { prf: {} } } });
+  var ext = cred.getClientExtensionResults();
+  if (!(ext.prf && ext.prf.enabled)) throw new Error("PRF_NAO");
+  var salt = rnd(32), iv = rnd(12);
+  var secret = await webPrf(cred.rawId, salt);
+  var key = await crypto.subtle.importKey("raw", secret, "AES-GCM", false, ["encrypt"]);
+  var ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, key, te.encode(senha)));
+  localStorage.setItem(bioKey(), JSON.stringify({ id: b64(new Uint8Array(cred.rawId)), salt: b64(salt), iv: b64(iv), ct: b64(ct) }));
+}
+async function webBioEntrar() {
+  var d = JSON.parse(localStorage.getItem(bioKey()));
+  var secret = await webPrf(unb64(d.id), unb64(d.salt));
+  var key = await crypto.subtle.importKey("raw", secret, "AES-GCM", false, ["decrypt"]);
+  return td.decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(d.iv) }, key, unb64(d.ct)));
+}
+async function tentarBio(msg, botao) {
+  msg.textContent = ""; botao.disabled = true;
+  try {
+    var senha;
+    if (bioModo === "android") {
+      var r = await bioNativo("entrar");
+      if (!r.ok) {
+        if (r.dado === "invalidada") { msg.textContent = "A digital cadastrada no celular mudou. Digite a senha mestra e ligue de novo no menu."; if (botao.parentNode) botao.remove(); }
+        else if (r.dado !== "cancelado") msg.textContent = r.dado;
+        return;
+      }
+      senha = r.dado;
+    } else senha = await webBioEntrar();
+    await desbloquear(senha); fails = 0; telaPrincipal();
+  } catch (e) {
+    if (e.code === "badpw") { bioDesligar(); msg.textContent = "A senha mestra foi alterada. Digite-a e ligue de novo no menu."; if (botao.parentNode) botao.remove(); }
+    else if (e.name !== "NotAllowedError" && e.name !== "AbortError") msg.textContent = erroTxt(e.message);
+  } finally { botao.disabled = false; }
+}
+// Confirma que é o dono do aparelho antes de editar/excluir: digital/Face ID; sem isso, pede a senha mestra.
+async function verificar(motivo) {
+  try {
+    if (bioModo && bioAtiva()) {
+      if (bioModo === "android") { var r = await bioNativo("entrar"); if (r.ok) return true; if (r.dado !== "cancelado") toast("Não foi possível ler a " + nomeBio()); return false; }
+      await webBioEntrar(); return true;
+    }
+  } catch (e) { if (e.name !== "NotAllowedError" && e.name !== "AbortError") toast("Não foi possível ler a " + nomeBio()); return false; }
+  return new Promise(function (resolve) {
+    var pf = pwField({ autocomplete: "current-password", placeholder: "Senha mestra" }), msg = h("div", { class: "msg" }), ov;
+    async function ok() {
+      try { await openVault(await sealVault(S), pf.inp.value); ov.remove(); resolve(true); }
+      catch (e) { msg.textContent = e.code === "badpw" ? "Senha mestra incorreta" : erroTxt(e.message); }
+    }
+    ov = sheet([h("h2", {}, "Confirme que é você"),
+      h("p", { class: "nota" }, motivo + " Ligue a digital/Face ID no menu para confirmar com um toque."), pf.row, msg,
+      h("div", { class: "row", style: "margin-top:16px" }, h("div", { class: "grow" }),
+        h("button", { class: "b sec", onclick: function () { ov.remove(); resolve(false); } }, "Cancelar"), h("button", { class: "b", onclick: ok }, "Confirmar"))]);
+  });
+}
+function configBio() {
+  var nome = nomeBio(), com = ehIOS ? "o Face ID" : "a sua digital", ov;
+  if (bioAtiva()) {
+    ov = sheet([h("h2", {}, "🔒 Entrar com " + nome),
+      h("p", { class: "nota" }, "Ligado: o cofre abre com " + com + ", sem digitar a senha mestra. A senha mestra continua valendo."),
+      h("div", { class: "row", style: "margin-top:12px" }, h("div", { class: "grow" }),
+        h("button", { class: "b sec", onclick: function () { ov.remove(); } }, "Fechar"),
+        h("button", { class: "b bad", onclick: function () { bioDesligar(); ov.remove(); toast("Desligado"); } }, "Desligar"))]);
+    return;
+  }
+  var pf = pwField({ autocomplete: "current-password", placeholder: "Senha mestra" }), msg = h("div", { class: "msg" });
+  async function ligar() {
+    msg.textContent = "";
+    try {
+      await openVault(await sealVault(S), pf.inp.value);          // confere a senha mestra antes de guardar
+      if (bioModo === "android") {
+        var r = await bioNativo("ativar", pf.inp.value);
+        if (!r.ok) throw new Error(r.dado === "cancelado" ? "Cancelado." : "Não foi possível ligar: " + r.dado);
+      } else await webBioAtivar(pf.inp.value);
+      ov.remove(); toast("Pronto: agora você entra com " + com);
+    } catch (e) {
+      bioDesligar();
+      msg.textContent = e.code === "badpw" ? "Senha mestra incorreta"
+        : e.message === "PRF_NAO" ? "Este aparelho ou navegador não consegue abrir o cofre com " + nome + ". Atualize o iOS (18 ou mais) ou continue com a senha mestra."
+        : (e.name === "NotAllowedError" || e.name === "AbortError") ? "Cancelado." : erroTxt(e.message);
+    }
+  }
+  ov = sheet([h("h2", {}, "🔒 Entrar com " + nome),
+    h("p", { class: "nota" }, "Digite a senha mestra uma vez para ligar. Depois o cofre abre com " + com + "."),
+    pf.row, msg,
+    h("div", { class: "row", style: "margin-top:16px" }, h("div", { class: "grow" }),
+      h("button", { class: "b sec", onclick: function () { ov.remove(); } }, "Cancelar"), h("button", { class: "b", onclick: ligar }, "Ligar"))]);
+}
+
+/* ---------------- bloqueio automático ---------------- */
+var idleT, saiuEm = 0;
+function bump() { clearTimeout(idleT); if (S) idleT = setTimeout(function () { if (S) { trancar(); toast("Cofre bloqueado por inatividade"); } }, 3 * 60e3); }
+["pointerdown", "keydown", "scroll"].forEach(function (ev) { addEventListener(ev, bump, { passive: true }); });
+document.addEventListener("visibilitychange", function () {
+  if (document.visibilityState === "hidden") saiuEm = Date.now();
+  else if (S && saiuEm && Date.now() - saiuEm > 60000) trancar();
+});
+addEventListener("online", async function () { if (S && dirty) { try { await push(); telaPrincipal(); toast("Sincronizado"); } catch (e) {} } });
+// Sem zoom (pinça ou toque duplo), como no Minhas Contas
+["gesturestart", "gesturechange", "gestureend"].forEach(function (t) { document.addEventListener(t, function (e) { e.preventDefault(); }, { passive: false }); });
+document.addEventListener("touchmove", function (e) { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
+
+/* ---------------- início ---------------- */
+async function iniciar() {
+  if (!(window.crypto && crypto.subtle)) {
+    screen(h("div", { class: "center" }, h("div", { class: "box" }, h("h2", {}, "Navegador sem criptografia"),
+      h("p", { class: "nota" }, "Este navegador não permite a criptografia necessária. Abra pelo app instalado ou pelo Chrome/Safari atualizado."))));
+    return;
+  }
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}   // pede ao navegador para não apagar os dados
+  if (!auth) { var salvo = await idbGet(AUTH_KEY); if (salvo) { try { auth = JSON.parse(salvo); localStorage.setItem(AUTH_KEY, salvo); } catch (e) {} } }
+  await detectarBio();
+  // volta do login com Google feito na página entrar.html (site/iPhone)
+  var m = /[#&]g=([^&]+)/.exec(location.hash || "");
+  if (m) {
+    try { var d = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1]).replace(/-/g, "+").replace(/_/g, "/"))))); history.replaceState(null, "", location.pathname + location.search); await window.googleRetorno(d.r, d.e); return; } catch (e) {}
+  }
+  // volta do login com Google no app Android que abriu antes de a página carregar
+  if (noApp && window.Android.pegarGoogle) {
+    try { var p = JSON.parse(window.Android.pegarGoogle() || "null"); if (p && p.r) { await window.googleRetorno(p.r, p.e); return; } } catch (e) {}
+  }
+  rota();
+}
+if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) navigator.serviceWorker.register("./sw.js").catch(function () {});
+// iPhone aberto no Safari (fora do ícone da tela de início): o iOS apaga os dados do site depois de alguns dias
+if (ehIOS && !navigator.standalone && !window.Android) {
+  var av = h("div", { style: "position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:50;padding:12px 14px;border-radius:18px;background:rgba(20,40,70,.92);border:1px solid rgba(120,200,255,.45);color:#eaf6ff;font-size:13px;line-height:1.35" },
+    "Para o iPhone não pedir seus dados toda vez: toque em Compartilhar (□↑) → Adicionar à Tela de Início e abra sempre pelo ícone. ",
+    h("a", { href: "#", style: "color:#7fd4ff;font-weight:700", onclick: function (e) { e.preventDefault(); av.remove(); } }, "Entendi"));
+  document.body.appendChild(av);
+}
+iniciar();
+})();
+</script>
+</body>
+</html>

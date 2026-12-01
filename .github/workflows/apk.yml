@@ -28,6 +28,17 @@ jobs:
           mkdir -p android/app/src/main/assets/www
           cp index.html android/app/src/main/assets/www/index.html
 
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+
+      - name: Montar o programa do Windows (.exe) com o mesmo app
+        run: |
+          mkdir -p windows/web
+          cp index.html entrar.html manifest.webmanifest icon-192.png icon-512.png apple-touch-icon.png windows/web/
+          cd windows
+          GOOS=windows GOARCH=amd64 go build -ldflags "-s -w -H=windowsgui" -o ../CofreSenhas.exe .
+
       - name: Montar o APK
         working-directory: android
         run: gradle assembleRelease --no-daemon
@@ -40,6 +51,8 @@ jobs:
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: Cofre de Senhas 1.0.${{ github.run_number }}
-          body: "Baixe o arquivo CofreSenhas.apk abaixo e abra no celular para instalar."
-          files: CofreSenhas.apk
+          body: "Android: baixe CofreSenhas.apk. Windows: baixe CofreSenhas.exe e dê dois cliques. iPhone: abra o site e adicione à Tela de Início."
+          files: |
+            CofreSenhas.apk
+            CofreSenhas.exe
           make_latest: true
