@@ -1,0 +1,24 @@
+// Regras do Firestore para o Cofre de Senhas.
+// Cada pessoa só lê e grava o PRÓPRIO documento (cofres/{seu uid}) e nada mais.
+// Se o projeto já tiver outras regras (ex.: Minhas Contas), NÃO apague: adicione apenas o bloco "match /cofres/{uid}"
+// dentro de "match /databases/{database}/documents { ... }".
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /cofres/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['v','iter','salt','nonce','ct','rev','updatedAt'])
+        && request.resource.data.rev == 1;
+
+      allow update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['v','iter','salt','nonce','ct','rev','updatedAt'])
+        && request.resource.data.rev == resource.data.rev + 1;
+
+      allow list, delete: if false;
+    }
+
+  }
+}

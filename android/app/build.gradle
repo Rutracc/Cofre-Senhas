@@ -1,0 +1,42 @@
+plugins { id "com.android.application" }
+
+def numeroBuild = (System.getenv("GITHUB_RUN_NUMBER") ?: "1") as Integer
+
+android {
+    namespace "br.rutracc.cofresenhas"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "br.rutracc.cofresenhas"
+        minSdk 24
+        targetSdk 34
+        versionCode = numeroBuild
+        versionName = "1.0." + numeroBuild
+    }
+
+    signingConfigs {
+        release {
+            storeFile file("cofresenhas.keystore")
+            storePassword "cofresenhas"
+            keyAlias "cofresenhas"
+            keyPassword "cofresenhas"
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
